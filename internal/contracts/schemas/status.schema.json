@@ -13,6 +13,7 @@
     "guard": { "enum": ["off", "reactive", "strict"] },
     "started_at": { "type": "string" },
     "auth_salt": { "type": "string", "contentEncoding": "base64" },
+    "build": { "type": "string" },
     "alerts": {
       "type": "array",
       "items": {

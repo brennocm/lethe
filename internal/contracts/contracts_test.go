@@ -2,6 +2,8 @@ package contracts
 
 import (
 	"encoding/json"
+	"reflect"
+	"strings"
 	"testing"
 	"time"
 )
@@ -51,6 +53,28 @@ func TestSELF004_SelftestApproval(t *testing.T) {
 	} {
 		if ok, why := SelftestApproval(c.raw, now); ok != c.ok || why != c.why {
 			t.Errorf("%s: %v %q", c.raw, ok, why)
+		}
+	}
+}
+
+// Every field of Status is in the status schema: a field added to the type and not to the
+// schema made `lethe status --json` refuse its own output (and install.sh never saw the daemon).
+func TestM81_StatusFieldsInSchema(t *testing.T) {
+	raw, err := schemaFS.ReadFile("schemas/status.schema.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var s struct {
+		Properties map[string]json.RawMessage `json:"properties"`
+	}
+	if err := json.Unmarshal(raw, &s); err != nil {
+		t.Fatal(err)
+	}
+	typ := reflect.TypeFor[Status]()
+	for i := range typ.NumField() {
+		name, _, _ := strings.Cut(typ.Field(i).Tag.Get("json"), ",")
+		if _, ok := s.Properties[name]; !ok {
+			t.Errorf("Status.%s (%q) is not in the status schema", typ.Field(i).Name, name)
 		}
 	}
 }
