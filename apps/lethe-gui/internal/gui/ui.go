@@ -1222,17 +1222,11 @@ func (u *UI) runAcks(ids []string, reason string, pass []byte) {
 				return
 			}
 		}
-		u.say("", nil, map[bool]string{true: u.t("ack_ok"), false: fmt.Sprintf(u.t("ack_ok_n"), len(ids))}[len(ids) == 1])
-	}()
-}
-
-func (u *UI) runAck(id, reason string, pass []byte) {
-	u.wg.Add(1)
-	go func() {
-		defer u.wg.Done()
-		err := u.be.Ack(id, reason, pass)
-		wipe(pass)
-		u.say(id, err, u.t("ack_ok"))
+		ok := u.t("ack_ok")
+		if len(ids) > 1 {
+			ok = fmt.Sprintf(u.t("ack_ok_n"), len(ids))
+		}
+		u.say("", nil, ok)
 	}()
 }
 
@@ -1377,7 +1371,7 @@ func (u *UI) askAck(w fyne.Window) {
 		if critical {
 			p = pass.Take()
 		}
-		u.runAck(a.ID, reason.Text, p)
+		u.runAcks([]string{a.ID}, reason.Text, p)
 	}, w)
 	d.Show()
 }
