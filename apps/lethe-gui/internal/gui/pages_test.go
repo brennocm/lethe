@@ -240,3 +240,19 @@ func TestM13_PanelReviewFixes(t *testing.T) {
 		t.Fatalf("no session: %q", u.respCrit.Text)
 	}
 }
+
+// A burst of events reaches the panel as one batch (one redraw), bounded, and a closed stream
+// ends it.
+func TestM13_EventBurstIsOneBatch(t *testing.T) {
+	ch := make(chan contracts.Event, 10)
+	for i := range 5 {
+		ch <- contracts.Event{Seq: uint64(i + 1)}
+	}
+	if b := Drain(ch, contracts.Event{}, 4); len(b) != 4 || b[3].Seq != 3 {
+		t.Fatalf("%+v", b)
+	}
+	close(ch)
+	if b := Drain(ch, contracts.Event{}, 10); len(b) != 3 || b[2].Seq != 5 {
+		t.Fatalf("%+v", b)
+	}
+}

@@ -50,7 +50,8 @@ func (u *UI) stream(ctx context.Context) {
 		ch, err := u.be.Subscribe(ctx)
 		if err == nil {
 			for ev := range ch {
-				fyne.Do(func() { u.Apply(u.st, []contracts.Event{ev}) })
+				batch := Drain(ch, ev, 256)
+				fyne.Do(func() { u.Apply(u.st, batch) })
 			}
 		}
 		select {
@@ -59,6 +60,24 @@ func (u *UI) stream(ctx context.Context) {
 		case <-time.After(2 * time.Second):
 		}
 	}
+}
+
+// Drain is first plus whatever else ch already holds, up to max: a burst of events is redrawn
+// once, not once per event.
+func Drain(ch <-chan contracts.Event, first contracts.Event, maxN int) []contracts.Event {
+	batch := []contracts.Event{first}
+	for len(batch) < maxN {
+		select {
+		case ev, ok := <-ch:
+			if !ok {
+				return batch
+			}
+			batch = append(batch, ev)
+		default:
+			return batch
+		}
+	}
+	return batch
 }
 
 // ErrAuthTimeout and ErrAuthDenied are the administrator password prompt expiring or being
