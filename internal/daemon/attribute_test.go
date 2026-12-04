@@ -3,6 +3,7 @@ package daemon
 import (
 	"encoding/binary"
 	"net/netip"
+	"strings"
 	"testing"
 	"time"
 
@@ -75,5 +76,15 @@ func TestM7_RecentEventsRing(t *testing.T) {
 	r := d.recentLocked()
 	if len(r) != recentMax || r[len(r)-1].Seq != 5*recentMax+2 || r[0].Seq != 4*recentMax+3 {
 		t.Fatalf("%d %d %d", len(r), r[0].Seq, r[len(r)-1].Seq)
+	}
+}
+
+// storage.dir made as root (by this daemon, or by an older build) goes to the operator only
+// when it holds nothing but lethe's own directories.
+func TestM14_StorageHandOverOnlyLethes(t *testing.T) {
+	for names, want := range map[string]bool{"": true, "sessions": true, "sessions state": true, "sessions .ssh": false, "notes.txt": false} {
+		if got := onlyLethes(strings.Fields(names)); got != want {
+			t.Errorf("%q: %v", names, got)
+		}
 	}
 }

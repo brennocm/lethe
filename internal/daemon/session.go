@@ -374,7 +374,6 @@ func (d *Daemon) openSession(prof *profile.Profile, base *baseline.Baseline, mod
 // levels are created and changed through descriptors that never follow a symlink (the operator
 // owns storage.dir; a planted sessions -> /etc must not get chowned).
 func (d *Daemon) sessionDir(storage, id string) (*os.File, error) {
-	_, statErr := os.Stat(storage)
 	if err := os.MkdirAll(storage, 0o700); err != nil {
 		return nil, fmt.Errorf("storage: %w", err)
 	}
@@ -383,10 +382,8 @@ func (d *Daemon) sessionDir(storage, id string) (*os.File, error) {
 		return nil, fmt.Errorf("storage: %w", err)
 	}
 	defer func() { _ = st.Close() }()
-	if errors.Is(statErr, os.ErrNotExist) {
-		if err := d.handOver(storage); err != nil {
-			return nil, fmt.Errorf("storage: %w", err)
-		}
+	if err := d.handOver(storage); err != nil {
+		return nil, fmt.Errorf("storage: %w", err)
 	}
 	sessions, err := platform.MkdirAt(st, "sessions", 0o700)
 	if err != nil {
@@ -405,12 +402,14 @@ func (d *Daemon) sessionDir(storage, id string) (*os.File, error) {
 	return dir, nil
 }
 
-// handOver gives a storage.dir root just created to the operator (0700), as the first use would
-// have made it: otherwise the operator could not read their own reports. Only when its parent
-// already belongs to the operator, who could have made it there (a profile pointing storage.dir
-// somewhere of root's gets no operator-owned directory out of the daemon), and only the empty,
-// root-owned directory just made, opened without following a symlink the operator could have
-// put in its place.
+// handOver gives a root-owned storage.dir to the operator (0700), as the first use would have
+// made it: otherwise the operator cannot read their own reports. That is a directory the daemon
+// just created, or one an older build created as root. Only when its parent belongs to the
+// operator, who could have made it there (a profile pointing storage.dir somewhere of root's
+// gets no operator-owned directory out of the daemon); only when it holds nothing but what the
+// daemon puts there (sessions, state), so no other root file ends up in a directory the
+// operator controls; and opened without following a symlink the operator could have put in
+// its place. Only the directory changes owner: sessions and state stay root:operator 02750.
 func (d *Daemon) handOver(path string) error {
 	uid, gid := d.cfg.Operator.UID, d.cfg.Operator.GID
 	if !isRoot() || uid <= 0 {
@@ -421,6 +420,9 @@ func (d *Daemon) handOver(path string) error {
 		return nil //nolint:nilerr // not the operator's parent: the directory stays root's
 	}
 	fd, err := unix.Open(path, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	if errors.Is(err, unix.ELOOP) || errors.Is(err, unix.ENOTDIR) {
+		return nil // storage.dir is a symlink (an encrypted volume, say): its target is not ours to give
+	}
 	if err != nil {
 		return &os.PathError{Op: "open", Path: path, Err: err}
 	}
@@ -430,10 +432,27 @@ func (d *Daemon) handOver(path string) error {
 	if err := unix.Fstat(fd, &st); err != nil {
 		return &os.PathError{Op: "stat", Path: path, Err: err}
 	}
-	if st.Uid != 0 || st.Nlink != 2 {
-		return nil // not the directory just made: left as it is
+	if st.Uid != 0 {
+		return nil // already the operator's (or someone else's): left as it is
+	}
+	names, err := dir.Readdirnames(-1)
+	if err != nil {
+		return &os.PathError{Op: "read", Path: path, Err: err}
+	}
+	if !onlyLethes(names) {
+		return nil
 	}
 	return platform.SecureDir(dir, uid, gid, 0o700)
+}
+
+// onlyLethes: a storage.dir holding nothing but what the daemon puts there.
+func onlyLethes(names []string) bool {
+	for _, n := range names {
+		if n != "sessions" && n != "state" {
+			return false
+		}
+	}
+	return true
 }
 
 func recipients(keys []string, base *baseline.Baseline) ([]age.Recipient, error) {
