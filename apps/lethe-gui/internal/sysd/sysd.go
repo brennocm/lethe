@@ -16,6 +16,29 @@ import (
 // else may reach systemd's unit name.
 var userRe = regexp.MustCompile(`^[a-z_][a-z0-9_-]{0,31}$`)
 
+// ErrAuthTimeout: the password prompt was not answered in time (systemd gives polkit the bus's
+// default timeout, about 25 s, and closes the prompt after it).
+var ErrAuthTimeout = errors.New("the password prompt was not answered in time")
+
+// ErrAuthDenied: the prompt was dismissed or the password refused.
+var ErrAuthDenied = errors.New("not authorized")
+
+// AuthError names a refused or expired authorization; other errors come back as they are.
+func AuthError(err error) error {
+	var de dbus.Error
+	if !errors.As(err, &de) {
+		return err
+	}
+	switch de.Name {
+	case "org.freedesktop.DBus.Error.Timeout", "org.freedesktop.DBus.Error.NoReply", "org.freedesktop.DBus.Error.TimedOut":
+		return ErrAuthTimeout
+	case "org.freedesktop.DBus.Error.AccessDenied", "org.freedesktop.DBus.Error.InteractiveAuthorizationRequired",
+		"org.freedesktop.PolicyKit1.Error.NotAuthorized", "org.freedesktop.PolicyKit1.Error.Cancelled":
+		return ErrAuthDenied
+	}
+	return err
+}
+
 // Unit is the service unit of user.
 func Unit(user string) (string, error) {
 	if !userRe.MatchString(user) || user == "root" {
@@ -91,7 +114,7 @@ func unitJob(ctx context.Context, method, unit string) error {
 		if errors.As(err, &de) && de.Name == "org.freedesktop.systemd1.NoSuchUnit" {
 			return fmt.Errorf("%s is not installed (install the lethe package)", unit)
 		}
-		return err
+		return AuthError(err)
 	}
 	for {
 		select {

@@ -5,30 +5,23 @@
 				<container pos="16,12" size="724x688">
 					<container pos="0,40" size="724x648">
 						<widget size="724x648" type="*widget.Scroll">
-							<container size="724x769">
-								<container pos="4,4" size="716x761">
-									<container size="716x160">
-										<rectangle fillColor="button" radius="12" size="716x160" strokeColor="inputBorder" strokeWidth="1"/>
-										<container size="716x160">
-											<container pos="16,14" size="684x132">
-												<container size="450x132">
+							<container size="724x752">
+								<container pos="4,4" size="716x744">
+									<container size="716x183">
+										<rectangle fillColor="button" radius="12" size="716x183" strokeColor="inputBorder" strokeWidth="1"/>
+										<container size="716x183">
+											<container pos="16,14" size="684x155">
+												<container size="450x155">
 													<text bold color="warning" size="450x35" textSize="26">Protegido, com avisos</text>
-													<container pos="0,39" size="450x35">
-														<widget pos="126,0" size="324x35" type="*widget.Label">
-															<widget size="324x35" type="*widget.RichText">
-																<text color="disabled" pos="8,8" size="247x19">Armado, proteção estrita, há 01:15:00</text>
-															</widget>
-														</widget>
-														<container size="122x35">
-															<container pos="0,8" size="122x18">
-																<rectangle fillColor="rgba(201,173,116,38)" radius="6" size="122x18"/>
-																<container size="122x18">
-																	<text bold color="focus" monospace pos="8,3" size="106x12" textSize="11">PROTEÇÃO ESTRITA</text>
-																</container>
+													<container pos="0,39" size="450x18">
+														<container size="122x18">
+															<rectangle fillColor="rgba(201,173,116,38)" radius="6" size="122x18"/>
+															<container size="122x18">
+																<text bold color="focus" monospace pos="8,3" size="106x12" textSize="11">PROTEÇÃO ESTRITA</text>
 															</container>
 														</container>
 													</container>
-													<widget pos="0,78" size="450x54" type="*widget.Label">
+													<widget pos="0,62" size="450x54" type="*widget.Label">
 														<widget size="450x54" type="*widget.focusSelectable">
 														</widget>
 														<widget size="450x54" type="*widget.RichText">
@@ -36,9 +29,14 @@
 															<text pos="8,27" size="124x19">ed25519:4f2a 9c1b</text>
 														</widget>
 													</widget>
+													<widget pos="0,120" size="450x35" type="*widget.Label">
+														<widget size="450x35" type="*widget.RichText">
+															<text color="disabled" pos="8,8" size="142x19">Verificado às 13:58:00</text>
+														</widget>
+													</widget>
 												</container>
-												<container pos="454,0" size="230x132">
-													<container size="230x132">
+												<container pos="454,0" size="230x155">
+													<container size="230x155">
 														<container size="230x76">
 															<widget size="230x36" type="*widget.Button">
 																<rectangle fillColor="focus" radius="5" size="230x36"/>
@@ -62,7 +60,7 @@
 											</container>
 										</container>
 									</container>
-									<container pos="0,164" size="716x212">
+									<container pos="0,187" size="716x212">
 										<container size="716x212">
 											<container size="176x212">
 												<rectangle fillColor="button" radius="12" size="176x212" strokeColor="inputBorder" strokeWidth="1"/>
@@ -86,11 +84,11 @@
 																</container>
 															</container>
 														</container>
-														<text bold color="placeholder" monospace pos="0,36" size="144x12" textSize="11">FUGA DE PACOTES</text>
+														<text bold color="rgba(166,174,161,255)" monospace pos="0,36" size="144x12" textSize="11">FUGA DE PACOTES</text>
 														<container pos="0,52" size="144x34">
 															<text bold monospace size="18x34" textSize="30">0</text>
 															<container pos="22,0" size="81x34">
-																<text color="placeholder" pos="0,9" size="81x16" textSize="12">não resolvidos</text>
+																<text color="rgba(166,174,161,255)" pos="0,9" size="81x16" textSize="12">não resolvidos</text>
 															</container>
 														</container>
 														<widget pos="0,91" size="144x73" type="*widget.Label">
@@ -125,11 +123,11 @@
 																</container>
 															</container>
 														</container>
-														<text bold color="placeholder" monospace pos="0,36" size="144x12" textSize="11">DNS</text>
+														<text bold color="rgba(166,174,161,255)" monospace pos="0,36" size="144x12" textSize="11">DNS</text>
 														<container pos="0,52" size="144x34">
 															<text bold monospace size="18x34" textSize="30">0</text>
 															<container pos="22,0" size="81x34">
-																<text color="placeholder" pos="0,9" size="81x16" textSize="12">não resolvidos</text>
+																<text color="rgba(166,174,161,255)" pos="0,9" size="81x16" textSize="12">não resolvidos</text>
 															</container>
 														</container>
 														<widget pos="0,91" size="144x92" type="*widget.Label">
@@ -165,11 +163,11 @@
 																</container>
 															</container>
 														</container>
-														<text bold color="placeholder" monospace pos="0,36" size="144x12" textSize="11">TÚNEL</text>
+														<text bold color="rgba(166,174,161,255)" monospace pos="0,36" size="144x12" textSize="11">TÚNEL</text>
 														<container pos="0,52" size="144x34">
 															<text bold monospace size="18x34" textSize="30">0</text>
 															<container pos="22,0" size="81x34">
-																<text color="placeholder" pos="0,9" size="81x16" textSize="12">não resolvidos</text>
+																<text color="rgba(166,174,161,255)" pos="0,9" size="81x16" textSize="12">não resolvidos</text>
 															</container>
 														</container>
 														<widget pos="0,91" size="144x92" type="*widget.Label">
@@ -205,11 +203,11 @@
 																</container>
 															</container>
 														</container>
-														<text bold color="placeholder" monospace pos="0,36" size="144x12" textSize="11">MÁQUINA E PERSONA</text>
+														<text bold color="rgba(166,174,161,255)" monospace pos="0,36" size="144x12" textSize="11">MÁQUINA E PERSONA</text>
 														<container pos="0,52" size="144x34">
 															<text bold color="warning" monospace size="18x34" textSize="30">1</text>
 															<container pos="22,0" size="81x34">
-																<text color="placeholder" pos="0,9" size="81x16" textSize="12">não resolvidos</text>
+																<text color="rgba(166,174,161,255)" pos="0,9" size="81x16" textSize="12">não resolvidos</text>
 															</container>
 														</container>
 														<widget pos="0,91" size="144x92" type="*widget.Label">
@@ -225,11 +223,11 @@
 											</container>
 										</container>
 									</container>
-									<container pos="0,380" size="716x244">
-										<rectangle fillColor="button" radius="12" size="716x244" strokeColor="inputBorder" strokeWidth="1"/>
-										<container size="716x244">
-											<container pos="16,14" size="684x216">
-												<text bold color="placeholder" monospace size="684x12" textSize="11">ROTA DO TRÁFEGO</text>
+									<container pos="0,403" size="716x205">
+										<rectangle fillColor="button" radius="12" size="716x205" strokeColor="inputBorder" strokeWidth="1"/>
+										<container size="716x205">
+											<container pos="16,14" size="684x177">
+												<text bold color="rgba(166,174,161,255)" monospace size="684x12" textSize="11">ROTA DO TRÁFEGO</text>
 												<widget pos="0,16" size="684x1" type="*widget.Separator">
 													<rectangle fillColor="inputBorder" size="684x1"/>
 												</widget>
@@ -247,7 +245,7 @@
 																</container>
 															</container>
 															<container pos="0,48" size="95x12">
-																<text bold color="placeholder" monospace pos="27,0" size="39x12" textSize="11">ORIGEM</text>
+																<text bold color="rgba(166,174,161,255)" monospace pos="27,0" size="39x12" textSize="11">ORIGEM</text>
 															</container>
 															<container pos="0,64" size="95x19">
 																<text bold size="95x19">Esta máquina</text>
@@ -266,7 +264,7 @@
 																</container>
 															</container>
 															<container pos="0,48" size="44x12">
-																<text bold color="placeholder" monospace pos="5,0" size="33x12" textSize="11">TÚNEL</text>
+																<text bold color="rgba(166,174,161,255)" monospace pos="5,0" size="33x12" textSize="11">TÚNEL</text>
 															</container>
 															<container pos="0,64" size="44x16">
 																<text monospace pos="9,0" size="25x16">wg0</text>
@@ -285,7 +283,7 @@
 																</container>
 															</container>
 															<container pos="0,48" size="53x12">
-																<text bold color="placeholder" monospace size="53x12" textSize="11">A WEB VÊ</text>
+																<text bold color="rgba(166,174,161,255)" monospace size="53x12" textSize="11">A WEB VÊ</text>
 															</container>
 															<container pos="0,64" size="53x16">
 																<text monospace pos="18,0" size="16x16">NL</text>
@@ -293,17 +291,12 @@
 														</container>
 													</container>
 												</container>
-												<widget pos="0,129" size="684x35" type="*widget.Label">
-													<widget size="684x35" type="*widget.RichText">
-														<text color="disabled" pos="8,8" size="142x19">Verificado às 13:58:00</text>
-													</widget>
-												</widget>
-												<container pos="0,168" size="684x47">
+												<container pos="0,129" size="684x47">
 													<container size="168x47">
 														<rectangle fillColor="background" radius="8" size="168x47"/>
 														<container size="168x47">
 															<container pos="10,8" size="148x31">
-																<text bold color="placeholder" monospace size="148x12" textSize="11">DURAÇÃO</text>
+																<text bold color="rgba(166,174,161,255)" monospace size="148x12" textSize="11">DURAÇÃO</text>
 																<text monospace pos="0,16" size="148x15" textSize="13">01:15:00</text>
 															</container>
 														</container>
@@ -312,7 +305,7 @@
 														<rectangle fillColor="background" radius="8" size="168x47"/>
 														<container size="168x47">
 															<container pos="10,8" size="148x31">
-																<text bold color="placeholder" monospace size="148x12" textSize="11">ÚLTIMA VERIFICAÇÃO</text>
+																<text bold color="rgba(166,174,161,255)" monospace size="148x12" textSize="11">ÚLTIMA VERIFICAÇÃO</text>
 																<text monospace pos="0,16" size="148x15" textSize="13">13:58:00</text>
 															</container>
 														</container>
@@ -321,7 +314,7 @@
 														<rectangle fillColor="background" radius="8" size="168x47"/>
 														<container size="168x47">
 															<container pos="10,8" size="148x31">
-																<text bold color="placeholder" monospace size="148x12" textSize="11">ALERTAS ABERTOS</text>
+																<text bold color="rgba(166,174,161,255)" monospace size="148x12" textSize="11">ALERTAS ABERTOS</text>
 																<text monospace pos="0,16" size="148x15" textSize="13">1</text>
 															</container>
 														</container>
@@ -330,7 +323,7 @@
 														<rectangle fillColor="background" radius="8" size="168x47"/>
 														<container size="168x47">
 															<container pos="10,8" size="148x31">
-																<text bold color="placeholder" monospace size="148x12" textSize="11">SENSORES</text>
+																<text bold color="rgba(166,174,161,255)" monospace size="148x12" textSize="11">SENSORES</text>
 																<text monospace pos="0,16" size="148x15" textSize="13">—</text>
 															</container>
 														</container>
@@ -339,13 +332,13 @@
 											</container>
 										</container>
 									</container>
-									<container pos="0,629" size="716x131">
+									<container pos="0,613" size="716x131">
 										<container size="716x131">
 											<rectangle fillColor="button" radius="12" size="716x131" strokeColor="inputBorder" strokeWidth="1"/>
 											<container size="716x131">
 												<container pos="16,14" size="684x103">
 													<container size="684x36">
-														<text bold color="placeholder" monospace size="106x36" textSize="11">EVENTOS RECENTES</text>
+														<text bold color="rgba(166,174,161,255)" monospace size="106x36" textSize="11">EVENTOS RECENTES</text>
 														<widget pos="601,0" size="82x36" type="*widget.Button">
 															<rectangle radius="5" size="82x36"/>
 															<rectangle size="82x36"/>
@@ -359,16 +352,16 @@
 															<rectangle fillColor="background" radius="8" size="684x24"/>
 															<container size="684x24">
 																<container size="112x24">
-																	<text bold color="placeholder" monospace pos="8,6" size="96x12" textSize="11">HORA</text>
+																	<text bold color="rgba(166,174,161,255)" monospace pos="8,6" size="96x12" textSize="11">HORA</text>
 																</container>
 																<container pos="118,0" size="267x24">
-																	<text bold color="placeholder" monospace pos="8,6" size="251x12" textSize="11">CHECK / EVENTO</text>
+																	<text bold color="rgba(166,174,161,255)" monospace pos="8,6" size="251x12" textSize="11">CHECK / EVENTO</text>
 																</container>
 																<container pos="392,0" size="158x24">
-																	<text bold color="placeholder" monospace pos="8,6" size="142x12" textSize="11">DESTINO</text>
+																	<text bold color="rgba(166,174,161,255)" monospace pos="8,6" size="142x12" textSize="11">DESTINO</text>
 																</container>
 																<container pos="556,0" size="121x24">
-																	<text bold color="placeholder" monospace pos="8,6" size="105x12" textSize="11">STATUS</text>
+																	<text bold color="rgba(166,174,161,255)" monospace pos="8,6" size="105x12" textSize="11">STATUS</text>
 																</container>
 															</container>
 														</container>
@@ -405,8 +398,8 @@
 								<linearGradient endColor="shadow" pos="0,-8" size="724x8"/>
 							</widget>
 							<widget pos="718,0" size="6x648" type="*widget.scrollBarArea">
-								<widget pos="3,0" size="3x545" type="*widget.scrollBar">
-									<rectangle fillColor="scrollbar" radius="3" size="3x545"/>
+								<widget pos="3,0" size="3x557" type="*widget.scrollBar">
+									<rectangle fillColor="scrollbar" radius="3" size="3x557"/>
 								</widget>
 							</widget>
 						</widget>
@@ -417,21 +410,23 @@
 								<text bold pos="0,4" size="110x27" textSize="20">Visão geral</text>
 							</container>
 							<container pos="430,0" size="293x36">
-								<container size="72x36">
-									<rectangle fillColor="button" radius="8" size="72x36" strokeColor="inputBorder" strokeWidth="1"/>
+								<container size="203x36">
 									<container size="72x36">
-										<container pos="10,6" size="52x24">
-											<text bold color="placeholder" monospace size="33x24" textSize="11">SAÍDA</text>
-											<text color="focus" monospace pos="37,0" size="15x24" textSize="13">NL</text>
+										<rectangle fillColor="button" radius="8" size="72x36" strokeColor="inputBorder" strokeWidth="1"/>
+										<container size="72x36">
+											<container pos="10,6" size="52x24">
+												<text bold color="rgba(166,174,161,255)" monospace size="33x24" textSize="11">SAÍDA</text>
+												<text color="focus" monospace pos="37,0" size="15x24" textSize="13">NL</text>
+											</container>
 										</container>
 									</container>
-								</container>
-								<container pos="76,0" size="126x36">
-									<rectangle fillColor="button" radius="8" size="126x36" strokeColor="inputBorder" strokeWidth="1"/>
-									<container size="126x36">
-										<container pos="10,6" size="106x24">
-											<text bold color="placeholder" monospace size="39x24" textSize="11">SESSÃO</text>
-											<text color="placeholder" monospace pos="43,0" size="62x24" textSize="13">01:15:00</text>
+									<container pos="76,0" size="126x36">
+										<rectangle fillColor="button" radius="8" size="126x36" strokeColor="inputBorder" strokeWidth="1"/>
+										<container size="126x36">
+											<container pos="10,6" size="106x24">
+												<text bold color="rgba(166,174,161,255)" monospace size="39x24" textSize="11">SESSÃO</text>
+												<text color="rgba(166,174,161,255)" monospace pos="43,0" size="62x24" textSize="13">01:15:00</text>
+											</container>
 										</container>
 									</container>
 								</container>
@@ -458,7 +453,7 @@
 									<image fillMode="contain" rsc="lethe.svg" size="34x36"/>
 									<container pos="38,0" size="96x36">
 										<text bold size="96x20" textSize="15">LETHE</text>
-										<text color="placeholder" monospace pos="0,24" size="96x11" textSize="10">MONITOR DE OPSEC</text>
+										<text color="rgba(166,174,161,255)" monospace pos="0,24" size="96x11" textSize="10">MONITOR DE OPSEC</text>
 									</container>
 								</container>
 								<widget pos="0,40" size="204x1" type="*widget.Separator">
@@ -471,7 +466,7 @@
 											<text bold color="warning" monospace pos="8,3" size="79x12" textSize="11">● COM AVISOS</text>
 										</container>
 									</container>
-									<text color="placeholder" monospace pos="184,0" size="19x18" textSize="11">wg0</text>
+									<text color="rgba(166,174,161,255)" monospace pos="184,0" size="19x18" textSize="11">wg0</text>
 								</container>
 								<widget pos="0,67" size="204x1" type="*widget.Separator">
 									<rectangle fillColor="inputBorder" size="204x1"/>
@@ -498,11 +493,11 @@
 											<rectangle radius="8" size="204x34"/>
 											<container size="204x34">
 												<container pos="4,6" size="196x22">
-													<text color="placeholder" pos="31,0" size="165x22" textSize="13">DNS e IP</text>
+													<text color="rgba(166,174,161,255)" pos="31,0" size="165x22" textSize="13">DNS e IP</text>
 													<container size="27x22">
 														<rectangle radius="2" size="3x22"/>
 														<widget pos="7,0" size="20x22" type="*widget.Icon">
-															<image fillMode="contain" rsc="searchIcon" size="20x22" themed="placeholder"/>
+															<image fillMode="contain" rsc="searchIcon" size="20x22" themed="disabled"/>
 														</widget>
 													</container>
 												</container>
@@ -514,11 +509,11 @@
 											<rectangle radius="8" size="204x34"/>
 											<container size="204x34">
 												<container pos="4,6" size="196x22">
-													<text color="placeholder" pos="31,0" size="165x22" textSize="13">Eventos</text>
+													<text color="rgba(166,174,161,255)" pos="31,0" size="165x22" textSize="13">Eventos</text>
 													<container size="27x22">
 														<rectangle radius="2" size="3x22"/>
 														<widget pos="7,0" size="20x22" type="*widget.Icon">
-															<image fillMode="contain" rsc="list.svg" size="20x22" themed="placeholder"/>
+															<image fillMode="contain" rsc="list.svg" size="20x22" themed="disabled"/>
 														</widget>
 													</container>
 												</container>
@@ -530,11 +525,11 @@
 											<rectangle radius="8" size="204x34"/>
 											<container size="204x34">
 												<container pos="4,6" size="196x22">
-													<text color="placeholder" pos="31,0" size="165x22" textSize="13">Guarda e pânico</text>
+													<text color="rgba(166,174,161,255)" pos="31,0" size="165x22" textSize="13">Guarda e pânico</text>
 													<container size="27x22">
 														<rectangle radius="2" size="3x22"/>
 														<widget pos="7,0" size="20x22" type="*widget.Icon">
-															<image fillMode="contain" rsc="warningIcon" size="20x22" themed="placeholder"/>
+															<image fillMode="contain" rsc="warningIcon" size="20x22" themed="disabled"/>
 														</widget>
 													</container>
 												</container>
@@ -546,11 +541,11 @@
 											<rectangle radius="8" size="204x34"/>
 											<container size="204x34">
 												<container pos="4,6" size="196x22">
-													<text color="placeholder" pos="31,0" size="165x22" textSize="13">Checks</text>
+													<text color="rgba(166,174,161,255)" pos="31,0" size="165x22" textSize="13">Checks</text>
 													<container size="27x22">
 														<rectangle radius="2" size="3x22"/>
 														<widget pos="7,0" size="20x22" type="*widget.Icon">
-															<image fillMode="contain" rsc="grid.svg" size="20x22" themed="placeholder"/>
+															<image fillMode="contain" rsc="grid.svg" size="20x22" themed="disabled"/>
 														</widget>
 													</container>
 												</container>
@@ -562,11 +557,11 @@
 											<rectangle radius="8" size="204x34"/>
 											<container size="204x34">
 												<container pos="4,6" size="196x22">
-													<text color="placeholder" pos="31,0" size="165x22" textSize="13">Sessão</text>
+													<text color="rgba(166,174,161,255)" pos="31,0" size="165x22" textSize="13">Sessão</text>
 													<container size="27x22">
 														<rectangle radius="2" size="3x22"/>
 														<widget pos="7,0" size="20x22" type="*widget.Icon">
-															<image fillMode="contain" rsc="settingsIcon" size="20x22" themed="placeholder"/>
+															<image fillMode="contain" rsc="settingsIcon" size="20x22" themed="disabled"/>
 														</widget>
 													</container>
 												</container>
@@ -580,13 +575,13 @@
 									<rectangle fillColor="button" radius="10" size="204x63"/>
 									<container size="204x63">
 										<container pos="10,8" size="184x47">
-											<text bold color="placeholder" monospace size="184x12" textSize="11">DAEMON</text>
+											<text bold color="rgba(166,174,161,255)" monospace size="184x12" textSize="11">DAEMON</text>
 											<text bold color="success" monospace pos="0,16" size="184x13" textSize="12">lethed conectado</text>
-											<text color="placeholder" monospace pos="0,34" size="184x12" textSize="11"></text>
+											<text color="rgba(166,174,161,255)" monospace pos="0,34" size="184x12" textSize="11"></text>
 										</container>
 									</container>
 								</container>
-								<text color="disabled" monospace pos="0,67" size="204x12" textSize="11">dev</text>
+								<text color="rgba(109,119,114,255)" monospace pos="0,67" size="204x12" textSize="11">dev</text>
 							</container>
 						</container>
 					</container>

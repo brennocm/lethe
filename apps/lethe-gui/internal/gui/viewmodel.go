@@ -14,14 +14,15 @@ import (
 // Categories of the check grid, in display order (spec §9).
 var Categories = []string{"NET", "DNS", "TUN", "HOST", "PER", "SELF"}
 
-// Row is one check in the grid: the worst unresolved alert of that check, or ok.
+// Row is one check in the grid: the worst unresolved alert of that check, ok, or not watched
+// (no session: nothing runs, so nothing can be called ok).
 type Row struct {
 	ID, Title, Severity, State string
 	Count                      int
 }
 
-// Grid groups every check by category.
-func Grid(st contracts.Status, lang string) map[string][]Row {
+// Grid groups every check by category; watching is whether a session runs.
+func Grid(st contracts.Status, watching bool, lang string) map[string][]Row {
 	worst := map[string]contracts.AlertView{}
 	for _, a := range st.Alerts {
 		if a.State == "resolved" {
@@ -35,7 +36,9 @@ func Grid(st contracts.Status, lang string) map[string][]Row {
 	for _, id := range i18n.CheckIDs() {
 		cat, _, _ := strings.Cut(id, "-")
 		r := Row{ID: id, Title: i18n.CheckText(lang, id).Title, State: i18n.UI(lang, "ok_state")}
-		if a, ok := worst[id]; ok {
+		if !watching {
+			r.State = i18n.UI(lang, "unwatched_state")
+		} else if a, ok := worst[id]; ok {
 			r.Severity, r.State, r.Count = a.Severity, a.State, a.Count
 		}
 		out[cat] = append(out[cat], r)
@@ -112,7 +115,7 @@ func Details(evs []contracts.Event, id string) string {
 			parts = append(parts, "→ "+dst)
 		}
 		if ifc := ev.Str("iface"); ifc != "" {
-			parts = append(parts, "if "+ifc)
+			parts = append(parts, "via "+ifc)
 		}
 		if p, ok := ev.Data["proc"].(map[string]any); ok {
 			name, _ := p["exe"].(string)

@@ -40,6 +40,8 @@ type ArmRequest struct {
 	Baseline   []byte `json:"baseline"`
 	Passphrase []byte `json:"passphrase"`
 	Guard      string `json:"guard,omitempty"`
+	Force      bool   `json:"force,omitempty"`  // arm although the preflight failed (observe only, from the panel)
+	Reason     string `json:"reason,omitempty"` // why, journaled with the forced arm
 }
 
 // ArmResult is the part of session.arm's answer the panel shows.

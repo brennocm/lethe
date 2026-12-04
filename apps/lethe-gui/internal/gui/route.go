@@ -67,6 +67,9 @@ func RouteOf(st contracts.Status, lang string) Route {
 	for _, c := range []string{"TUN-001", "TUN-003"} {
 		if _, ok := open[c]; ok {
 			r.Tun, r.Out = HopBroken, HopBroken
+			if st.Exit == nil {
+				r.Note = i18n.UI(lang, "route_tunnel_down") // no exit check can come through a tunnel that is not there
+			}
 		}
 	}
 	for _, c := range []string{"NET-001", "NET-003", "DNS-001"} {

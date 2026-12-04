@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/theme"
@@ -127,14 +128,8 @@ func RowOf(ev contracts.Event, lang string) EventRow {
 		r.Event = ev.Check + "  " + i18n.CheckText(lang, ev.Check).Title
 	}
 	if p, ok := ev.Data["proc"].(map[string]any); ok {
-		name, _ := p["exe"].(string)
-		if name == "" {
-			name, _ = p["comm"].(string)
-		}
-		if name != "" {
-			r.Proc = filepath.Base(name)
-		}
-		if pid, ok := p["pid"].(float64); ok {
+		r.Proc = procName(ev)
+		if pid, ok := p["pid"].(float64); ok && pid > 0 && r.Proc != "" {
 			r.Proc += fmt.Sprintf(" [%d]", int(pid))
 		}
 	}
@@ -215,6 +210,9 @@ type EventFilter struct {
 func FilterEvents(evs []contracts.Event, f EventFilter) []contracts.Event {
 	var out []contracts.Event
 	for _, ev := range Filter(evs, f.MinSev, f.Check) {
+		if ev.Type == contracts.EvResponseExecuted {
+			continue // what was done shows in the alert's detail, not as rows of its own
+		}
 		if f.Iface != "" && clean(ev.Str("iface")) != f.Iface {
 			continue
 		}
@@ -319,14 +317,24 @@ func procName(ev contracts.Event) string {
 	if !ok {
 		return ""
 	}
-	name, _ := p["exe"].(string)
-	if name == "" {
-		name, _ = p["comm"].(string)
+	exe, _ := p["exe"].(string)
+	comm, _ := p["comm"].(string)
+	name := filepath.Base(exe)
+	if exe == "" {
+		name = comm
 	}
-	if name == "" {
+	// some programs install each release as a file named by its version (…/claude/versions/2.1.3):
+	// the name of a number says nothing, the command or the folder does
+	if exe != "" && !strings.ContainsFunc(name, unicode.IsLetter) {
+		name = comm
+		if name == "" {
+			name = filepath.Base(filepath.Dir(filepath.Dir(exe)))
+		}
+	}
+	if name == "" || name == "." || name == "/" {
 		return ""
 	}
-	return clean(filepath.Base(name))
+	return clean(name)
 }
 
 // ProgramRow is one program on the events page's "who tried to get out" list.
@@ -366,7 +374,7 @@ func ByProgram(evs []contracts.Event, alerts []contracts.AlertView) []ProgramRow
 		}
 		name := procName(ev)
 		if name == "" {
-			name = "?"
+			name = "—" // the kernel could not tie the packet to a program
 		}
 		i, ok := idx[name]
 		if !ok {

@@ -7,6 +7,7 @@ import (
 	"image/color"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -24,6 +25,7 @@ import (
 	"lethe/internal/buildinfo"
 	"lethe/internal/contracts"
 	"lethe/internal/i18n"
+	"lethe/internal/ipc"
 	"lethe/internal/profile"
 	lsetup "lethe/internal/setup"
 )
@@ -81,16 +83,17 @@ type UI struct {
 	sensorsOn *canvas.Text
 	exitTop   *canvas.Text
 	timeTop   *canvas.Text
+	topChips  *fyne.Container // the exit and the session clock: only with a session
 	panicBtn  *widget.Button
 
 	verdict    *canvas.Text
-	header     *widget.Label // state, protection, session, time
 	fpLine     *widget.Label // the session key's fingerprint, to write down outside the machine
 	heroCard   *card
 	guardBadge *badge
 	startCTA   *widget.Button
 	route      *routeView
 	routeNote  *widget.Label
+	routeCard  fyne.CanvasObject // hidden while lethe is not running: no route to show
 	routeActs  *fyne.Container
 	svcBtn     *widget.Button  // start the service (offline)
 	svcWait    time.Time       // after a start: until when the panel waits for the daemon to answer
@@ -105,6 +108,7 @@ type UI struct {
 	blockWhat  *widget.Label
 	blockText  *widget.Label
 	flash      *widget.Label
+	flashBox   *card // the flash in a card with a button to dismiss it
 
 	// overview
 	work                                      *fyne.Container // what only a session has: the areas and the recent events
@@ -164,7 +168,8 @@ type UI struct {
 	scrollH            map[*container.Scroll]float32 // the content height each page scroll last knew
 
 	// checks
-	rows map[string]*widget.Label
+	rows       map[string]*widget.Label
+	checksIdle *widget.Label // no session: nothing is watched
 
 	// session
 	sessInfo, sessOffline        fyne.CanvasObject
@@ -190,6 +195,7 @@ type UI struct {
 	alertWin  fyne.Window
 	alertID   string
 	alertBody *fyne.Container
+	alertAll  *widget.Check // acknowledge the other waiting CRITICAL alerts too
 	alertSeen map[string]time.Time
 
 	wg sync.WaitGroup // actions in flight (tests wait on it)
@@ -220,9 +226,6 @@ func (u *UI) Build() {
 	u.panel = u.app.NewWindow("lethe")
 	u.panel.SetIcon(AppIcon())
 	u.verdict = text("", colText, 26, true, false)
-	u.header = widget.NewLabel("")
-	u.header.Importance = widget.LowImportance
-	u.header.Truncation = fyne.TextTruncateEllipsis
 	u.fpLine = widget.NewLabel("")
 	u.fpLine.Selectable = true
 	u.fpLine.Wrapping = fyne.TextWrapWord
@@ -235,6 +238,10 @@ func (u *UI) Build() {
 	u.dnsOut.Importance = widget.LowImportance
 	u.flash = wrapped("")
 	u.flash.Hide()
+	closeFlash := widget.NewButtonWithIcon("", theme.CancelIcon(), func() { u.setFlash("") })
+	closeFlash.Importance = widget.LowImportance
+	u.flashBox = newCard(container.NewBorder(nil, nil, nil, container.NewCenter(closeFlash), u.flash))
+	u.flashBox.box.Hide()
 	u.svcBtn = widget.NewButtonWithIcon(u.t("service_btn"), theme.MediaPlayIcon(), u.startService)
 	u.svcBtn.Importance = widget.HighImportance
 	u.svcBtn.Hide()
@@ -253,7 +260,9 @@ func (u *UI) Build() {
 	u.blockWhat = wrapped("")
 	u.blockWhat.TextStyle = fyne.TextStyle{Bold: true}
 	u.blockText = wrapped("")
-	u.unpanicBtn = widget.NewButton(u.t("unpanic_btn"), func() { u.askPassphrase(u.panel, u.t("unpanic_ask"), u.be.Unpanic) })
+	u.unpanicBtn = widget.NewButton(u.t("unpanic_btn"), func() {
+		u.askPassphrase(u.panel, u.t("unpanic_btn"), u.t("unpanic_ask"), u.t("unpanic_ok"), u.be.Unpanic)
+	})
 	u.unpanicBtn.Importance = widget.HighImportance
 	u.unpanicBtn.Hide()
 	u.endBtn = widget.NewButton(u.t("end_btn"), u.askEnd)
@@ -291,12 +300,12 @@ func (u *UI) Build() {
 		bg.StrokeColor, bg.StrokeWidth = colRule, 1
 		return container.NewStack(bg, pad(o, 6, 10))
 	}
-	top := container.NewBorder(nil, nil, container.NewCenter(u.pageTitle), container.NewHBox(
+	u.topChips = container.NewHBox(
 		chip(container.NewHBox(caption(u.t("top_exit")), u.exitTop)),
-		chip(container.NewHBox(caption(u.t("top_session")), u.timeTop)),
-		u.panicBtn))
+		chip(container.NewHBox(caption(u.t("top_session")), u.timeTop)))
+	top := container.NewBorder(nil, nil, container.NewCenter(u.pageTitle), container.NewHBox(u.topChips, u.panicBtn))
 
-	main := container.NewBorder(container.NewVBox(top, u.block, u.flash), nil, nil, nil, stack)
+	main := container.NewBorder(container.NewVBox(top, u.block, u.flashBox.box), nil, nil, nil, stack)
 	u.panel.SetContent(container.NewBorder(nil, nil, u.buildSidebar(), nil, pad(main, 12, 16)))
 	u.panel.Resize(fyne.NewSize(1280, 820))
 
@@ -500,8 +509,96 @@ func (u *UI) startSession() {
 		req.Passphrase, req.Guard = pass, guard
 		_, err = u.be.Arm(req)
 		wipe(pass)
+		if ids, ok := PreflightFails(err); ok {
+			fyne.Do(func() { u.setFlash(""); u.showPreflight(ids, path) })
+			return
+		}
 		u.say(u.t("start_title"), err, u.t("start_ok"))
 	}()
+}
+
+var checkIDRe = regexp.MustCompile(`\b(?:NET|DNS|TUN|HOST|PER|SELF)-\d{3}\b`)
+
+// PreflightFails reads an arm the preflight refused: ok, and the checks that failed as the
+// daemon names them (an older daemon names none).
+func PreflightFails(err error) (ids []string, ok bool) {
+	var ie *ipc.Error
+	if !errors.As(err, &ie) || ie.Code != ipc.CodeState || !strings.Contains(ie.Message, "preflight failed") {
+		return nil, false
+	}
+	_, list, _ := strings.Cut(ie.Message, "(preflight ")
+	for _, id := range checkIDRe.FindAllString(list, -1) {
+		if !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
+	return ids, true
+}
+
+// showPreflight says why the session did not start, check by check with what to do, and offers
+// to start anyway in Observe only: nothing is blocked then, so a broken tunnel cannot cut the
+// network, and the reason goes to the log (the terminal's --force --reason).
+func (u *UI) showPreflight(ids []string, path string) {
+	body := container.NewVBox(wrapped(u.t("preflight_intro")))
+	for _, id := range ids {
+		tx := i18n.CheckText(u.lang, id)
+		title := text(tx.Title+"  ("+id+")", colText, 14, true, false)
+		body.Add(title)
+		if tx.Todo != "" {
+			body.Add(lowLabel(tx.Todo))
+		}
+	}
+	if len(ids) == 0 {
+		body.Add(lowLabel(u.t("preflight_unknown")))
+	}
+	body.Add(widget.NewSeparator())
+	body.Add(wrapped(u.t("preflight_force_note")))
+	reason := widget.NewEntry()
+	reason.SetPlaceHolder(u.t("preflight_reason_hint"))
+	pass := NewSecretEntry()
+	body.Add(field(u.t("reason"), reason))
+	body.Add(field(u.t("passphrase"), pass))
+	var d dialog.Dialog
+	force := widget.NewButton(u.t("preflight_force_btn"), func() {
+		if strings.TrimSpace(reason.Text) == "" || pass.Len() == 0 {
+			return
+		}
+		p := pass.Take()
+		why := strings.TrimSpace(reason.Text)
+		d.Hide()
+		u.forceStart(path, p, why)
+	})
+	body.Add(container.NewHBox(force))
+	d = dialog.NewCustom(u.t("preflight_title"), u.t("close"), container.New(&maxWidth{w: 560}, body), u.panel)
+	d.SetOnClosed(pass.Wipe)
+	d.Resize(fyne.NewSize(600, 0))
+	d.Show()
+}
+
+// forceStart arms in Observe only although the preflight failed, with the operator's reason.
+func (u *UI) forceStart(path string, pass []byte, reason string) {
+	u.startBtn.Disable()
+	u.setFlash(u.t("start_running"))
+	u.wg.Add(1)
+	go func() {
+		defer u.wg.Done()
+		defer fyne.Do(u.startBtn.Enable)
+		req, err := ArmFiles(path, u.opt.Home)
+		if err != nil {
+			wipe(pass)
+			u.say(u.t("start_title"), err, "")
+			return
+		}
+		req.Passphrase, req.Guard, req.Force, req.Reason = pass, "off", true, reason
+		_, err = u.be.Arm(req)
+		wipe(pass)
+		u.say(u.t("start_title"), err, u.t("start_ok"))
+	}()
+}
+
+// field is a small muted label above its input.
+func field(label string, o fyne.CanvasObject) fyne.CanvasObject {
+	return container.NewVBox(pad(text(label, colText2, 12, false, false), 0, 2), o)
 }
 
 // ArmFiles reads the profile at path and the baseline it names (baseline.file).
@@ -541,11 +638,11 @@ func (u *UI) askDNS() {
 	if u.dnsBusy {
 		return // one test at a time: a second click would only get "busy" over the first's answer
 	}
-	ask := u.t("dns_ask")
+	ask, title := u.t("dns_ask"), u.t("dns_btn")
 	if u.st.Session == "" {
-		ask += "\n\n" + u.t("dns_ask_quick")
+		ask, title = ask+"\n\n"+u.t("dns_ask_quick"), u.t("quick_btn")
 	}
-	dialog.NewCustomConfirm(u.t("dns_btn"), u.t("dns_run"), u.t("cancel"), wrapped(ask), func(yes bool) {
+	dialog.NewCustomConfirm(title, u.t("dns_run"), u.t("cancel"), wrapped(ask), func(yes bool) {
 		if !yes {
 			return
 		}
@@ -721,7 +818,7 @@ func (u *UI) askEnd() {
 	if u.st.State == "PANIC" {
 		q = u.t("end_panic_ask")
 	}
-	u.askPassphrase(u.panel, q, u.be.Disarm)
+	u.askPassphrase(u.panel, u.t("end_btn"), q, u.t("end_ok"), u.be.Disarm)
 }
 
 // WaysText is the way out of a block in the panel's words, one numbered step per line, in the
@@ -755,22 +852,6 @@ func Verdict(st contracts.Status, offline bool, lang string) (string, color.Colo
 	return t("verdict_ok"), colGold
 }
 
-// StateLine is the line beside the verdict: state, protection and how long.
-func StateLine(st contracts.Status, now time.Time, lang string) string {
-	if st.Session == "" {
-		return ""
-	}
-	t := func(k string) string { return i18n.UI(lang, k) }
-	parts := []string{map[bool]string{true: t("state_panic"), false: t("state_armed")}[st.State == "PANIC"]}
-	if g := t("guard_mode_" + st.Guard); st.Guard != "" && g != "guard_mode_"+st.Guard {
-		parts = append(parts, g)
-	}
-	if st.StartedAt != nil {
-		parts = append(parts, fmt.Sprintf(t("since"), span(now.Sub(*st.StartedAt))))
-	}
-	return strings.Join(parts, ", ")
-}
-
 // FingerprintLine is the session key's fingerprint as the panel shows it (spec §10.6: written
 // down outside the machine at the arm, it is what lethe verify checks). Empty with no session.
 func FingerprintLine(st contracts.Status, lang string) string {
@@ -791,7 +872,6 @@ func (u *UI) Apply(st contracts.Status, evs []contracts.Event) {
 	v, col := Verdict(st, u.offline != nil, u.lang)
 	u.verdict.Text, u.verdict.Color = v, col
 	u.verdict.Refresh()
-	u.header.SetText(StateLine(st, u.opt.Now(), u.lang))
 	if fp := FingerprintLine(st, u.lang); fp != "" {
 		u.fpLine.SetText(fp)
 		u.fpLine.Show()
@@ -840,7 +920,7 @@ func (u *UI) Apply(st contracts.Status, evs []contracts.Event) {
 	u.applyLeaks(st, session)
 	u.applyEvents(st)
 	u.applyGuard(st, session)
-	u.applyChecks(st)
+	u.applyChecks(st, session)
 	needsFirst := !session && u.needsFirstUse()
 	u.applySession(st, session, needsFirst)
 	u.refreshTimeline()
@@ -856,8 +936,15 @@ func (u *UI) Apply(st contracts.Status, evs []contracts.Event) {
 		mode = "offline"
 	}
 	if mode != u.mode {
+		// a daemon that restarts (it exits after every session in service mode, a failed arm
+		// included) is offline for a second: that blip does not take the operator off their page
+		prev := u.mode
 		u.mode = mode
-		u.go2("overview")
+		if prev == "" || prev == "session" || mode == "session" || mode == "first" {
+			u.go2("overview")
+		} else {
+			u.relayout()
+		}
 	} else {
 		u.relayout()
 	}
@@ -928,6 +1015,7 @@ func (u *UI) applyShell(st contracts.Status, session bool) {
 	u.exitTop.Refresh()
 	setText(u.timeTop, clock)
 	show(u.panicBtn, session)
+	show(u.topChips, session)
 }
 
 func (u *UI) refreshTimeline() {
@@ -963,8 +1051,11 @@ func (u *UI) syncAlert() {
 		u.alertWin.SetCloseIntercept(func() {}) // only the acknowledgement closes it
 		u.alertBody = container.NewVBox()
 		bg := canvas.NewRectangle(colPanicBg)
-		u.alertWin.SetContent(container.NewStack(bg, container.NewPadded(container.NewVScroll(u.alertBody))))
+		// a reading column in the middle of the screen, not a line across a wide monitor
+		col := container.NewCenter(container.New(&maxWidth{w: 860}, pad(u.alertBody, 32, 24)))
+		u.alertWin.SetContent(container.NewStack(bg, container.NewVScroll(col)))
 	}
+	u.syncAlertOthers(a.ID)
 	if u.alertID == a.ID {
 		return
 	}
@@ -998,53 +1089,97 @@ func whiteWrap(s string, width int) []fyne.CanvasObject {
 	return out
 }
 
+// OtherCriticals are the open, unacknowledged CRITICAL alerts besides id, oldest first: the
+// full-screen alert offers to acknowledge them with the same reason and passphrase.
+func OtherCriticals(st contracts.Status, id string) []string {
+	var out []contracts.AlertView
+	for _, a := range st.Alerts {
+		if a.ID != id && a.Severity == string(contracts.SeverityCritical) && !a.Acked && a.State == "open" {
+			out = append(out, a)
+		}
+	}
+	slices.SortFunc(out, func(x, y contracts.AlertView) int { return x.FirstSeen.Compare(y.FirstSeen) })
+	ids := make([]string, len(out))
+	for i, a := range out {
+		ids[i] = a.ID
+	}
+	return ids
+}
+
+// syncAlertOthers updates the "acknowledge the others too" choice under the full-screen alert.
+func (u *UI) syncAlertOthers(id string) {
+	if u.alertAll == nil {
+		return
+	}
+	n := len(OtherCriticals(u.st, id))
+	if txt := fmt.Sprintf(u.t("alert_ack_all"), n); u.alertAll.Text != txt {
+		u.alertAll.SetText(txt)
+	}
+	show(u.alertAll, n > 0)
+}
+
 func (u *UI) fillAlert(a contracts.AlertView) {
 	tx := i18n.CheckText(u.lang, a.Check)
 	b := u.alertBody
 	b.RemoveAll()
-	b.Add(white(u.t("alert_banner")+" · "+a.Check+" · "+a.ID, 22, true))
+	b.Add(white(u.t("alert_banner")+"  ·  "+a.Check+"  ·  "+a.ID, 16, true))
 	b.Add(white(tx.Title, 34, true))
-	for _, o := range whiteWrap(tx.Meaning, 90) {
+	for _, o := range whiteWrap(tx.Meaning, 80) {
 		b.Add(o)
 	}
 	if d := Details(u.evs, a.ID); d != "" {
-		b.Add(white(d, 18, false))
+		for _, o := range whiteWrap(d, 90) { // a long program path would run past the column
+			o.(*canvas.Text).TextSize = 16
+			b.Add(o)
+		}
 	}
 	if acts := ActionsTaken(u.evs, a.ID, u.lang); len(acts) > 0 {
-		b.Add(white(u.t("actions_done")+": "+strings.Join(acts, " "), 18, true))
+		b.Add(white(u.t("actions_done")+": "+strings.Join(acts, " "), 16, false))
 	}
-	b.Add(white(u.t("what_now")+":", 20, true))
-	for _, o := range whiteWrap(tx.Todo, 90) {
+	b.Add(white(" ", 8, false))
+	b.Add(white(u.t("what_now"), 20, true))
+	for _, o := range whiteWrap(tx.Todo, 80) {
 		b.Add(o)
 	}
 	if l := u.st.Lockdown; l != nil {
+		b.Add(white(" ", 8, false))
 		b.Add(white(u.t("lockdown")+": "+l.What, 18, true))
 		b.Add(white(u.t("how_out")+":", 18, true))
 		for _, line := range strings.Split(WaysText(l, u.lang), "\n") {
-			for _, o := range whiteWrap(line, 90) {
+			for _, o := range whiteWrap(line, 80) {
 				b.Add(o)
 			}
 		}
 	}
 	reason := widget.NewEntry()
-	reason.SetPlaceHolder(u.t("reason"))
+	reason.SetPlaceHolder(u.t("ack_reason_hint"))
 	pass := NewSecretEntry()
+	u.alertAll = widget.NewCheck("", nil)
+	u.syncAlertOthers(a.ID)
 	ack := widget.NewButton(u.t("ack_btn"), func() {
 		if strings.TrimSpace(reason.Text) == "" || pass.Len() == 0 {
 			return // a CRITICAL needs a reason and the passphrase
 		}
-		u.runAck(a.ID, reason.Text, pass.Take())
+		ids := []string{a.ID}
+		if u.alertAll.Visible() && u.alertAll.Checked {
+			ids = append(ids, OtherCriticals(u.st, a.ID)...)
+		}
+		u.runAcks(ids, reason.Text, pass.Take())
 	})
+	ack.Importance = widget.HighImportance
 	pass.OnSubmit = ack.OnTapped
 	panicBtn := widget.NewButton(u.t("panic_btn"), u.askPanicOn(u.alertWin))
 	panicBtn.Importance = widget.DangerImportance
+	b.Add(white(" ", 8, false))
 	b.Add(widget.NewSeparator())
-	b.Add(white(u.t("reason"), 16, false))
+	b.Add(white(u.t("ack_why"), 16, false))
 	b.Add(reason)
 	b.Add(white(u.t("passphrase"), 16, false))
 	b.Add(pass)
+	b.Add(u.alertAll)
 	if u.opt.X11 {
-		for _, o := range whiteWrap(u.t("x11_warning"), 110) {
+		for _, o := range whiteWrap(u.t("x11_warning"), 100) {
+			o.(*canvas.Text).TextSize = 14
 			b.Add(o)
 		}
 	}
@@ -1052,12 +1187,31 @@ func (u *UI) fillAlert(a contracts.AlertView) {
 	if l := u.st.Lockdown; l != nil && slices.Contains(l.Ways, contracts.WayDisarm) {
 		// the session can end from here: the CRITICAL is acknowledged with the end
 		row.Add(widget.NewButton(u.t("end_btn"), func() {
-			u.askPassphrase(u.alertWin, u.t("end_panic_ask"), u.be.Disarm)
+			u.askPassphrase(u.alertWin, u.t("end_btn"), u.t("end_panic_ask"), u.t("end_ok"), u.be.Disarm)
 		}))
 	}
 	b.Add(row)
-	b.Add(white("", 12, false))
 	b.Refresh()
+}
+
+// runAcks acknowledges ids in order with one reason and passphrase; it stops at the first
+// refusal (a wrong passphrase would only be refused again).
+func (u *UI) runAcks(ids []string, reason string, pass []byte) {
+	u.wg.Add(1)
+	go func() {
+		defer u.wg.Done()
+		defer wipe(pass)
+		for _, id := range ids {
+			p := append([]byte(nil), pass...)
+			err := u.be.Ack(id, reason, p)
+			wipe(p)
+			if err != nil {
+				u.say(id, err, "")
+				return
+			}
+		}
+		u.say("", nil, map[bool]string{true: u.t("ack_ok"), false: fmt.Sprintf(u.t("ack_ok_n"), len(ids))}[len(ids) == 1])
+	}()
 }
 
 func (u *UI) runAck(id, reason string, pass []byte) {
@@ -1070,23 +1224,51 @@ func (u *UI) runAck(id, reason string, pass []byte) {
 	}()
 }
 
+// ErrText is an error in the operator's words: a daemon error without the IPC code in front.
+func ErrText(err error) string {
+	var ie *ipc.Error
+	if errors.As(err, &ie) {
+		return ie.Message
+	}
+	return err.Error()
+}
+
 // say shows the outcome of an action on the panel (UI thread through fyne.Do).
 func (u *UI) say(what string, err error, ok string) {
 	msg := ok
 	if err != nil {
-		msg = what + ": " + err.Error()
+		msg = what + ": " + ErrText(err)
+		if what == "" {
+			msg = ErrText(err)
+		}
 	}
-	fyne.Do(func() { u.setFlash(msg) })
+	fyne.Do(func() {
+		u.setFlash(msg)
+		if err == nil && msg != "" {
+			u.fadeFlash(msg) // a success says its piece and goes; an error stays until dismissed
+		}
+	})
+}
+
+// flashLife is how long a success message stays on the panel.
+const flashLife = 10 * time.Second
+
+// fadeFlash clears msg after flashLife unless another message took its place.
+func (u *UI) fadeFlash(msg string) {
+	time.AfterFunc(flashLife, func() {
+		fyne.Do(func() {
+			if u.flash.Text == msg {
+				u.setFlash("")
+			}
+		})
+	})
 }
 
 // setFlash shows the outcome of the last action; an empty one takes no room.
 func (u *UI) setFlash(msg string) {
 	u.flash.SetText(msg)
-	if msg == "" {
-		u.flash.Hide()
-	} else {
-		u.flash.Show()
-	}
+	show(u.flash, msg != "")
+	show(u.flashBox.box, msg != "")
 	u.relayout()
 }
 
@@ -1182,21 +1364,16 @@ func (u *UI) askAck(w fyne.Window) {
 	d.Show()
 }
 
-// askPassphrase confirms a sensitive action (disarm, leave panic) with the passphrase.
-func (u *UI) askPassphrase(w fyne.Window, question string, act func([]byte) error) {
-	u.askPassphraseMsg(w, question, "ok", act)
-}
-
-// askPassphraseMsg is askPassphrase with the success message ("" = none).
-func (u *UI) askPassphraseMsg(w fyne.Window, question, okMsg string, act func([]byte) error) {
+// askPassphrase confirms a sensitive action (end the session, leave panic) with the passphrase:
+// title names the action (the dialog's title and its confirm button), question says what it
+// does, okMsg is shown after it worked ("" = nothing).
+func (u *UI) askPassphrase(w fyne.Window, title, question, okMsg string, act func([]byte) error) {
 	pass := NewSecretEntry()
-	items := []fyne.CanvasObject{widget.NewLabel(question), widget.NewLabel(u.t("passphrase")), pass}
+	items := []fyne.CanvasObject{wrapped(question), field(u.t("passphrase"), pass)}
 	if u.opt.X11 {
-		l := widget.NewLabel(u.t("x11_warning"))
-		l.Wrapping = fyne.TextWrapWord
-		items = append(items, l)
+		items = append(items, lowLabel(u.t("x11_warning")))
 	}
-	dialog.NewCustomConfirm(question, u.t("confirm"), u.t("cancel"), container.NewVBox(items...), func(yes bool) {
+	d := dialog.NewCustomConfirm(title, title, u.t("cancel"), container.New(&maxWidth{w: 480}, container.NewVBox(items...)), func(yes bool) {
 		if !yes || pass.Len() == 0 {
 			pass.Wipe()
 			return
@@ -1208,10 +1385,12 @@ func (u *UI) askPassphraseMsg(w fyne.Window, question, okMsg string, act func([]
 			err := act(p)
 			wipe(p)
 			if err != nil || okMsg != "" {
-				u.say(question, err, okMsg)
+				u.say(title, err, okMsg)
 			}
 		}()
-	}, w).Show()
+	}, w)
+	pass.OnSubmit = func() { d.Confirm() }
+	d.Show()
 }
 
 // askSelftest offers the complete run (RESP-001, passphrase) and the quick one.
@@ -1225,7 +1404,7 @@ func (u *UI) askSelftest() {
 
 // askSelftestFull asks the passphrase for the complete run (RESP-001 blocks the network ~1 s).
 func (u *UI) askSelftestFull() {
-	u.askPassphraseMsg(u.panel, u.t("selftest_full"), "", func(p []byte) error {
+	u.askPassphrase(u.panel, u.t("selftest_full"), u.t("selftest_full_ask"), "", func(p []byte) error {
 		c := append([]byte(nil), p...) // runSelftest wipes its copy when the selftest ends
 		u.runSelftest(true, c)
 		return nil

@@ -172,7 +172,7 @@ var _ desktop.Hoverable = (*navItem)(nil)
 func newNavItem(res fyne.Resource, name string, tap func()) *navItem {
 	n := &navItem{res: res, onTap: tap, name: text(name, colText2, 13, false, false),
 		pip: canvas.NewRectangle(color.Transparent), bg: canvas.NewRectangle(color.Transparent)}
-	n.icon = widget.NewIcon(theme.NewColoredResource(res, theme.ColorNamePlaceHolder))
+	n.icon = widget.NewIcon(theme.NewColoredResource(res, theme.ColorNameDisabled))
 	n.pip.SetMinSize(fyne.NewSize(3, 22))
 	n.pip.CornerRadius = 2
 	n.bg.CornerRadius = 8
@@ -202,7 +202,7 @@ func (n *navItem) paint() {
 	default:
 		n.bg.FillColor, n.pip.FillColor, n.name.Color = color.Transparent, color.Transparent, colText2
 		n.name.TextStyle.Bold = false
-		n.icon.SetResource(theme.NewColoredResource(n.res, theme.ColorNamePlaceHolder))
+		n.icon.SetResource(theme.NewColoredResource(n.res, theme.ColorNameDisabled))
 	}
 	n.bg.Refresh()
 	n.pip.Refresh()

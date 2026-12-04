@@ -110,7 +110,7 @@ func TestM13_EventsTableAndDetail(t *testing.T) {
 			"proc": map[string]any{"pid": float64(7), "exe": "/usr/bin/evil\x1b[31m\u202e"}}})
 	u, _, _ := setup(t, st)
 	u.Apply(st, evs)
-	if len(u.shown) != 3 || len(u.ifaceSel.Options) != 3 {
+	if len(u.shown) != 2 || len(u.ifaceSel.Options) != 3 { // the response.executed row shows in the detail, not the table
 		t.Fatalf("all events, interfaces eth0 and wlan0: %d %v", len(u.shown), u.ifaceSel.Options)
 	}
 	u.ifaceSel.SetSelected("wlan0")

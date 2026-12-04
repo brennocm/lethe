@@ -184,10 +184,9 @@ func (u *UI) buildOverview() fyne.CanvasObject {
 	ovDNS := widget.NewButtonWithIcon(u.t("dns_btn"), theme.SearchIcon(), u.askDNS)
 	u.routeActs = container.NewVBox(checkBtn, ovDNS)
 	u.quickBtn = widget.NewButtonWithIcon(u.t("quick_btn"), theme.SearchIcon(), u.askDNS)
-	u.quickBtn.Importance = widget.HighImportance
 	u.dnsBtns = append(u.dnsBtns, ovDNS, u.quickBtn)
 	right := container.NewVBox(u.routeActs, u.quickBtn, u.startCTA, u.svcBtn, u.svcBusy, u.cleanOff)
-	left := container.NewVBox(u.verdict, container.NewBorder(nil, nil, container.NewCenter(u.guardBadge.box), nil, u.header), u.fpLine)
+	left := container.NewVBox(u.verdict, container.NewHBox(u.guardBadge.box), u.fpLine, u.routeNote)
 	u.heroCard = newCard(container.NewBorder(nil, nil, nil, container.New(fixed{w: 230}, right), left))
 
 	for i, a := range OverviewAreas {
@@ -200,8 +199,8 @@ func (u *UI) buildOverview() fyne.CanvasObject {
 	o, ov := miniStat(u.t("stat_open"))
 	s, sv := miniStat(u.t("stat_sensors"))
 	u.statDur, u.statCheck, u.statOpen, u.statSensors = dv, cv, ov, sv
-	routeCard := cardOf(caption(u.t("route_title")), widget.NewSeparator(),
-		pad(u.route.box, 10, 8), u.routeNote, container.NewGridWithColumns(4, d, c, o, s))
+	u.routeCard = cardOf(caption(u.t("route_title")), widget.NewSeparator(),
+		pad(u.route.box, 10, 8), container.NewGridWithColumns(4, d, c, o, s))
 
 	u.recent, u.recentRows = nil, nil
 	rows := container.NewVBox(header([]string{u.t("col_time"), u.t("col_event"), u.t("col_dst"), u.t("col_status")}, recentCols))
@@ -236,7 +235,7 @@ func (u *UI) buildOverview() fyne.CanvasObject {
 
 	u.work = container.NewVBox(areas)
 	u.recentBox = container.NewVBox(recentCard)
-	return page(u.staleCard.box, u.heroCard.box, u.quickCard, u.work, routeCard, u.recentBox)
+	return page(u.staleCard.box, u.heroCard.box, u.quickCard, u.work, u.routeCard, u.recentBox)
 }
 
 func (u *UI) applyOverview(st contracts.Status, session bool) {
@@ -268,6 +267,7 @@ func (u *UI) applyOverview(st contracts.Status, session bool) {
 		show(u.staleNote, note != "")
 	}
 	show(u.startCTA, !session && u.offline == nil)
+	show(u.routeCard, session) // with no session there is no route to draw
 	quick := !session && u.offline == nil && st.State != "PANIC"
 	show(u.quickBtn, quick)
 	show(u.quickCard, quick)
@@ -297,7 +297,7 @@ func (u *UI) applyOverview(st contracts.Status, session bool) {
 			v.Refresh()
 		}
 	}
-	evs, _ := Unmuted(u.evs, u.muted) // a warning hidden on screen is hidden here too
+	evs, _ := Unmuted(FilterEvents(u.evs, EventFilter{}), u.muted) // a warning hidden on screen is hidden here too
 	n := len(evs)
 	for i, r := range u.recent {
 		if i < n {
@@ -780,7 +780,7 @@ func (u *UI) applyGuard(st contracts.Status, session bool) {
 
 func (u *UI) buildChecks() fyne.CanvasObject {
 	var groups []fyne.CanvasObject
-	grid := Grid(u.st, u.lang)
+	grid := Grid(u.st, false, u.lang)
 	for _, cat := range Categories {
 		box := container.NewVBox(caption(strings.ToUpper(u.t("category_"+cat))), widget.NewSeparator())
 		for _, r := range grid[cat] {
@@ -792,11 +792,13 @@ func (u *UI) buildChecks() fyne.CanvasObject {
 		groups = append(groups, newCard(box).box)
 	}
 	intro := lowLabel(u.t("checks_intro"))
-	return page(intro, container.NewGridWithColumns(2, groups...))
+	u.checksIdle = wrapped(u.t("checks_idle"))
+	return page(intro, u.checksIdle, container.NewGridWithColumns(2, groups...))
 }
 
-func (u *UI) applyChecks(st contracts.Status) {
-	for _, rows := range Grid(st, u.lang) {
+func (u *UI) applyChecks(st contracts.Status, session bool) {
+	show(u.checksIdle, !session)
+	for _, rows := range Grid(st, session, u.lang) {
 		for _, r := range rows {
 			l, ok := u.rows[r.ID]
 			if !ok {
@@ -836,7 +838,7 @@ func (u *UI) buildSession() fyne.CanvasObject {
 		b := newBadge()
 		u.layerBadges = append(u.layerBadges, b)
 		name := text(u.t(l.Key), colText, 13, true, false)
-		layers.Add(container.NewBorder(nil, nil, nil, b.box, container.NewVBox(name, lowLabel(u.t(l.Key+"_note")))))
+		layers.Add(container.NewBorder(nil, nil, nil, container.NewCenter(b.box), container.NewVBox(name, lowLabel(u.t(l.Key+"_note")))))
 	}
 	urls := browserChecks()
 	u.layersCard = cardOf(caption(u.t("layers_title")), lowLabel(u.t("layers_intro")), layers, urls)
@@ -850,7 +852,8 @@ func (u *UI) buildSession() fyne.CanvasObject {
 	u.sessInfo = container.NewVBox(cardOf(caption(u.t("session_label")), text(u.t("session_active"), colText, 22, true, false),
 		container.NewGridWithColumns(2, field("session_id", u.sessID), field("session_guard", u.sessGuard)), field("session_started", u.sessStart),
 		field("session_fp", u.sessFP), lowLabel(u.t("session_fp_note")), u.actions))
-	u.sessOffline = cardOf(caption(u.t("session_label")), text(u.t("verdict_offline"), colText, 22, true, false), lowLabel(u.t("session_offline")))
+	u.sessOffline = cardOf(caption(u.t("session_label")), text(u.t("verdict_offline"), colText, 22, true, false), lowLabel(u.t("session_offline")),
+		container.NewHBox(widget.NewButtonWithIcon(u.t("reports_btn"), theme.DocumentIcon(), u.showReports)))
 	return page(u.sessInfo, u.sessOffline, u.firstForm.box, u.start, u.layersCard)
 }
 

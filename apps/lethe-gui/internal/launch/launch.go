@@ -4,6 +4,7 @@ package launch
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"os"
 	"os/user"
@@ -33,11 +34,11 @@ func Setup(a fyne.App, args []string) (*gui.UI, error) {
 	if me, err := user.Current(); err == nil {
 		if _, err := sysd.Unit(me.Username); err == nil {
 			name := me.Username
-			opt.StartService = func(ctx context.Context) error { return sysd.Start(ctx, name) }
-			opt.RestartService = func(ctx context.Context) error { return sysd.Restart(ctx, name) }
+			opt.StartService = func(ctx context.Context) error { return authErr(sysd.Start(ctx, name)) }
+			opt.RestartService = func(ctx context.Context) error { return authErr(sysd.Restart(ctx, name)) }
 		}
 	}
-	opt.Cleanup = sysd.Cleanup
+	opt.Cleanup = func(ctx context.Context) error { return authErr(sysd.Cleanup(ctx)) }
 	opt.Build = buildinfo.Commit()
 	tctx, tcancel := context.WithTimeout(context.Background(), 2*time.Second)
 	opt.NoTray = !sysd.TrayHost(tctx)
@@ -45,6 +46,17 @@ func Setup(a fyne.App, args []string) (*gui.UI, error) {
 	u := gui.New(a, gui.Client{Socket: *sock, Others: gui.Sockets(os.Getuid())}, opt)
 	u.Build()
 	return u, nil
+}
+
+// authErr turns systemd's authorization errors into the panel's, which it words for the operator.
+func authErr(err error) error {
+	switch {
+	case errors.Is(err, sysd.ErrAuthTimeout):
+		return gui.ErrAuthTimeout
+	case errors.Is(err, sysd.ErrAuthDenied):
+		return gui.ErrAuthDenied
+	}
+	return err
 }
 
 // Main runs the GUI until the app quits.

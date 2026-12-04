@@ -1,90 +1,97 @@
-<canvas padded size="48x48">
+<canvas padded size="868x40">
 	<content>
-		<container pos="4,4" size="40x40">
-			<rectangle fillColor="rgba(90,28,22,255)" size="40x40"/>
-			<container size="40x40">
-				<widget pos="4,4" size="32x32" type="*widget.Scroll">
-					<container size="32x32">
-						<text bold size="32x29" textSize="22">ALERTA CRÍTICO · NET-001 · A-0003</text>
-						<text bold pos="0,33" size="32x46" textSize="34">Tráfego fora do túnel</text>
-						<text pos="0,84" size="32x24" textSize="18">Um pacote saiu pela interface física sem passar pela VPN/Tor: o destino viu o seu IP real.</text>
-						<text pos="0,112" size="32x24" textSize="18">→ udp 203.0.113.9:443 · if eth0 · /usr/bin/firefox (pid 4242)</text>
-						<text bold pos="0,141" size="32x24" textSize="18">Ações já executadas: Rede bloqueada.</text>
-						<text bold pos="0,169" size="32x27" textSize="20">O que fazer agora:</text>
-						<text pos="0,201" size="32x24" textSize="18">Pare o que estiver fazendo no programa envolvido. Confira o túnel; se não souber a causa,</text>
-						<text pos="0,229" size="32x24" textSize="18">acione o pânico.</text>
-						<text bold pos="0,258" size="32x24" textSize="18">Bloqueio: toda a rede</text>
-						<text bold pos="0,286" size="32x24" textSize="18">Como sair:</text>
-						<text pos="0,315" size="32x24" textSize="18">1. Reconheça os alertas críticos com o botão Reconhecer.</text>
-						<text pos="0,343" size="32x24" textSize="18">2. Saia do pânico. O lethe confere o túnel e então libera a rede.</text>
-						<text pos="0,372" size="32x24" textSize="18">3. Se o túnel não voltar, Encerrar sessão libera a rede sem conferir o túnel (pede a</text>
-						<text pos="0,400" size="32x24" textSize="18">passphrase).</text>
-						<widget pos="0,429" size="32x1" type="*widget.Separator">
-							<rectangle fillColor="inputBorder" size="32x1"/>
-						</widget>
-						<text pos="0,434" size="32x21" textSize="16">Motivo</text>
-						<widget pos="0,459" size="32x35" type="*widget.Entry">
-							<rectangle fillColor="inputBackground" pos="1,1" radius="3" size="30x33"/>
-							<rectangle radius="3" size="30x33" strokeColor="inputBorder" strokeWidth="1"/>
-							<widget pos="0,1" size="32x33" type="*widget.Scroll">
-								<widget size="61x33" type="*widget.entryContent">
-									<widget size="61x33" type="*widget.RichText">
-										<text color="placeholder" pos="8,7" size="45x19">Motivo</text>
-									</widget>
-									<widget size="61x33" type="*widget.RichText">
-										<text pos="8,7" size="0x19"></text>
-									</widget>
+		<container pos="4,4" size="860x32">
+			<rectangle fillColor="rgba(90,28,22,255)" size="860x32"/>
+			<widget size="860x32" type="*widget.Scroll">
+				<container size="860x64">
+					<container size="860x64">
+						<container size="860x64">
+							<container pos="24,32" size="812x0">
+								<text bold size="812x21" textSize="16">ALERTA CRÍTICO  ·  NET-001  ·  A-0003</text>
+								<text bold pos="0,25" size="812x46" textSize="34">Tráfego fora do túnel</text>
+								<text pos="0,76" size="812x24" textSize="18">Um pacote saiu pela interface física sem passar pela VPN/Tor: o destino viu o</text>
+								<text pos="0,104" size="812x24" textSize="18">seu IP real.</text>
+								<text pos="0,133" size="812x21" textSize="16">→ udp 203.0.113.9:443 · via eth0 · /usr/bin/firefox (pid 4242)</text>
+								<text pos="0,158" size="812x21" textSize="16">Ações já executadas: Rede bloqueada.</text>
+								<text pos="0,184" size="812x10" textSize="8"> </text>
+								<text bold pos="0,199" size="812x27" textSize="20">O que fazer agora</text>
+								<text pos="0,230" size="812x24" textSize="18">Pare o que estiver fazendo no programa envolvido. Confira o túnel; se não souber</text>
+								<text pos="0,259" size="812x24" textSize="18">a causa, acione o pânico.</text>
+								<text pos="0,287" size="812x10" textSize="8"> </text>
+								<text bold pos="0,302" size="812x24" textSize="18">Bloqueio: toda a rede</text>
+								<text bold pos="0,331" size="812x24" textSize="18">Como sair:</text>
+								<text pos="0,359" size="812x24" textSize="18">1. Reconheça os alertas críticos com o botão Reconhecer.</text>
+								<text pos="0,388" size="812x24" textSize="18">2. Saia do pânico. O lethe confere o túnel e então libera a rede.</text>
+								<text pos="0,416" size="812x24" textSize="18">3. Se o túnel não voltar, Encerrar sessão libera a rede sem conferir o túnel</text>
+								<text pos="0,445" size="812x24" textSize="18">(pede a passphrase).</text>
+								<text pos="0,473" size="812x10" textSize="8"> </text>
+								<widget pos="0,488" size="812x1" type="*widget.Separator">
+									<rectangle fillColor="inputBorder" size="812x1"/>
 								</widget>
-								<widget pos="32,0" size="0x33" type="*widget.Shadow">
-									<linearGradient angle="270" endColor="shadow" pos="-8,0" size="8x33"/>
-								</widget>
-								<widget pos="0,27" size="32x6" type="*widget.scrollBarArea">
-									<widget pos="0,3" size="16x3" type="*widget.scrollBar">
-										<rectangle fillColor="scrollbar" radius="3" size="16x3"/>
-									</widget>
-								</widget>
-							</widget>
-						</widget>
-						<text pos="0,499" size="32x21" textSize="16">Passphrase da baseline</text>
-						<widget pos="0,524" size="32x35" type="*gui.SecretEntry">
-							<container size="32x35">
-								<rectangle fillColor="inputBackground" size="32x35" strokeColor="inputBorder" strokeWidth="1"/>
-								<widget size="32x35" type="*widget.Label">
-									<widget size="32x35" type="*widget.RichText">
-										<text pos="8,8" size="3x19"> </text>
+								<text pos="0,493" size="812x21" textSize="16">Por que você está reconhecendo (vai para o log da sessão)</text>
+								<widget pos="0,519" size="812x35" type="*widget.Entry">
+									<rectangle fillColor="inputBackground" pos="1,1" radius="3" size="810x33"/>
+									<rectangle radius="3" size="810x33" strokeColor="inputBorder" strokeWidth="1"/>
+									<widget pos="0,1" size="812x33" type="*widget.Scroll">
+										<widget size="812x33" type="*widget.entryContent">
+											<widget size="812x33" type="*widget.RichText">
+												<text color="placeholder" pos="8,7" size="227x19">ex.: esperado, testando sem a VPN</text>
+											</widget>
+											<widget size="812x33" type="*widget.RichText">
+												<text pos="8,7" size="0x19"></text>
+											</widget>
+										</widget>
 									</widget>
 								</widget>
+								<text pos="0,558" size="812x21" textSize="16">Passphrase da baseline</text>
+								<widget pos="0,584" size="812x35" type="*gui.SecretEntry">
+									<container size="812x35">
+										<rectangle fillColor="inputBackground" size="812x35" strokeColor="inputBorder" strokeWidth="1"/>
+										<widget size="812x35" type="*widget.Label">
+											<widget size="812x35" type="*widget.RichText">
+												<text pos="8,8" size="3x19"> </text>
+											</widget>
+										</widget>
+									</container>
+								</widget>
+								<text pos="0,623" size="812x19">No X11 outros programas conseguem ler o teclado. Se puder, digite passphrases no terminal (lethe</text>
+								<text pos="0,646" size="812x19">ack, lethe unpanic).</text>
+								<container pos="0,669" size="812x36">
+									<widget size="97x36" type="*widget.Button">
+										<rectangle fillColor="focus" radius="5" size="97x36"/>
+										<rectangle size="97x36"/>
+										<widget pos="8,8" size="81x19" type="*widget.RichText">
+											<text alignment="center" bold color="background" size="81x19">Reconhecer</text>
+										</widget>
+									</widget>
+									<widget pos="101,0" size="62x36" type="*widget.Button">
+										<rectangle fillColor="error" radius="5" size="62x36"/>
+										<rectangle size="62x36"/>
+										<widget pos="8,8" size="46x19" type="*widget.RichText">
+											<text alignment="center" bold color="background" size="46x19">Pânico</text>
+										</widget>
+									</widget>
+									<widget pos="168,0" size="125x36" type="*widget.Button">
+										<rectangle fillColor="button" radius="5" size="125x36"/>
+										<rectangle size="125x36"/>
+										<widget pos="8,8" size="109x19" type="*widget.RichText">
+											<text alignment="center" bold size="109x19">Encerrar sessão</text>
+										</widget>
+									</widget>
+								</container>
 							</container>
-						</widget>
-						<text pos="0,563" size="32x24" textSize="18">No X11 outros programas conseguem ler o teclado. Se puder, digite passphrases no terminal (lethe ack, lethe</text>
-						<text pos="0,592" size="32x24" textSize="18">unpanic).</text>
-						<container pos="0,620" size="32x36">
-							<widget size="97x36" type="*widget.Button">
-								<rectangle fillColor="button" radius="5" size="97x36"/>
-								<rectangle size="97x36"/>
-								<widget pos="8,8" size="81x19" type="*widget.RichText">
-									<text alignment="center" bold size="81x19">Reconhecer</text>
-								</widget>
-							</widget>
-							<widget pos="101,0" size="62x36" type="*widget.Button">
-								<rectangle fillColor="error" radius="5" size="62x36"/>
-								<rectangle size="62x36"/>
-								<widget pos="8,8" size="46x19" type="*widget.RichText">
-									<text alignment="center" bold color="background" size="46x19">Pânico</text>
-								</widget>
-							</widget>
-							<widget pos="168,0" size="125x36" type="*widget.Button">
-								<rectangle fillColor="button" radius="5" size="125x36"/>
-								<rectangle size="125x36"/>
-								<widget pos="8,8" size="109x19" type="*widget.RichText">
-									<text alignment="center" bold size="109x19">Encerrar sessão</text>
-								</widget>
-							</widget>
 						</container>
-						<text pos="0,660" size="32x16" textSize="12"></text>
 					</container>
+				</container>
+				<widget pos="0,32" size="860x0" type="*widget.Shadow">
+					<linearGradient endColor="shadow" pos="0,-8" size="860x8"/>
 				</widget>
-			</container>
+				<widget pos="854,0" size="6x32" type="*widget.scrollBarArea">
+					<widget pos="3,0" size="3x16" type="*widget.scrollBar">
+						<rectangle fillColor="scrollbar" radius="3" size="3x16"/>
+					</widget>
+				</widget>
+			</widget>
 		</container>
 	</content>
 </canvas>

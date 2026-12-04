@@ -251,9 +251,9 @@ func TestM13_PanicAndDisarm(t *testing.T) {
 	a.menu.Items[2].Action()                      // tray: Pânico
 	test.Tap(overlayButton(t, u.panel, "Pânico")) // the dialog names the action, in the panel's language
 	u.wg.Wait()
-	u.askPassphrase(u.panel, u.t("disarm_ask"), u.be.Disarm)
+	u.askEnd()
 	test.Type(overlaySecret(t, u.panel), "pw")
-	test.Tap(overlayButton(t, u.panel, "Confirmar"))
+	test.Tap(overlayButton(t, u.panel, "Encerrar sessão"))
 	u.wg.Wait()
 	if c := f.got(); len(c) != 2 || c[0] != "panic" || c[1] != "disarm|pw" {
 		t.Fatalf("%q", c)
@@ -263,7 +263,7 @@ func TestM13_PanicAndDisarm(t *testing.T) {
 func TestM13_SelftestQuick(t *testing.T) {
 	u, f, _ := setup(t, armed())
 	u.askSelftest()
-	test.Tap(overlayButton(t, u.panel, "Rápido (sem RESP-001)"))
+	test.Tap(overlayButton(t, u.panel, "Rápido (a rede continua de pé)"))
 	u.wg.Wait()
 	if len(f.selftest) != 1 || f.selftest[0] != "quick|" {
 		t.Fatalf("%q", f.selftest)
@@ -303,7 +303,7 @@ func TestM13_TrayIcon(t *testing.T) {
 
 func TestM13_ViewModel(t *testing.T) {
 	st, evs := critical()
-	g := Grid(st, "pt-BR")
+	g := Grid(st, true, "pt-BR")
 	var net001 Row
 	for _, r := range g["NET"] {
 		if r.ID == "NET-001" {
@@ -417,7 +417,7 @@ func TestAC08_GUIShowsBothWaysOutOfPanic(t *testing.T) {
 	}
 	test.Tap(u.endBtn)
 	test.Type(overlaySecret(t, u.panel), "pw")
-	test.Tap(overlayButton(t, u.panel, "Confirmar"))
+	test.Tap(overlayButton(t, u.panel, "Encerrar sessão"))
 	u.wg.Wait()
 	if c := f.got(); len(c) != 1 || c[0] != "disarm|pw" {
 		t.Fatalf("%q", c)
@@ -526,7 +526,7 @@ func TestM13_StartServiceFromThePanel(t *testing.T) {
 	u.Build()
 	u.wg.Wait() // the first-use form's local detection
 	u.poll()
-	if u.offline == nil || !u.svcBtn.Visible() || u.verdict.Text != "O lethe não está rodando" || !strings.Contains(u.routeNote.Text, "botão") {
+	if u.offline == nil || !u.svcBtn.Visible() || u.verdict.Text != "O lethe não está rodando" || !strings.Contains(u.routeNote.Text, "Iniciar o lethe") {
 		t.Fatalf("offline: %v %q", u.offline, u.routeNote.Text)
 	}
 	test.Tap(u.svcBtn)
@@ -555,7 +555,7 @@ func TestM13_StartServiceThatNeverAnswers(t *testing.T) {
 	u.poll()
 	test.Tap(u.svcBtn)
 	u.wg.Wait()
-	if u.svcBtn.Visible() || !u.svcBusy.Visible() || u.svcStatus.Text != "Iniciando…" || !strings.Contains(u.flash.Text, "Esperando") {
+	if u.svcBtn.Visible() || !u.svcBusy.Visible() || u.svcStatus.Text != "Iniciando…" || u.flash.Visible() { // the button's line says it, once
 		t.Fatalf("while waiting: button=%v busy=%v %q %q", u.svcBtn.Visible(), u.svcBusy.Visible(), u.svcStatus.Text, u.flash.Text)
 	}
 	now = now.Add(startWait + time.Second)

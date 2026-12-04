@@ -23,7 +23,9 @@ var (
 	colOchre   = color.NRGBA{0xd9, 0xa4, 0x41, 0xff} // WARNING
 	colBrick   = color.NRGBA{0xd8, 0x5c, 0x44, 0xff} // CRITICAL, panic button, a broken route
 	colPanicBg = color.NRGBA{0x5a, 0x1c, 0x16, 0xff} // the full-screen alert and the block notice
-	colDim     = color.NRGBA{0x6d, 0x77, 0x72, 0xff} // disabled, a route not known yet
+	colDim     = color.NRGBA{0x6d, 0x77, 0x72, 0xff} // a route not known yet, steps not reached
+	colLow     = color.NRGBA{0x8c, 0x95, 0x8f, 0xff} // notes and disabled text: dimmer than colText2, still readable on a card
+	colHint    = color.NRGBA{0x5c, 0x66, 0x62, 0xff} // an input's example: darker than anything typed, so it never reads as a value
 	colSidebar = color.NRGBA{0x19, 0x1c, 0x1d, 0xff} // the sidebar: the logo charcoal, a step darker
 )
 
@@ -52,9 +54,9 @@ func (letheTheme) Color(n fyne.ThemeColorName, _ fyne.ThemeVariant) color.Color 
 	case theme.ColorNameForeground:
 		return colText
 	case theme.ColorNamePlaceHolder:
-		return colText2
+		return colHint
 	case theme.ColorNameDisabled:
-		return colDim
+		return colLow
 	case theme.ColorNamePrimary, theme.ColorNameFocus, theme.ColorNameHyperlink:
 		return colGold
 	case theme.ColorNameForegroundOnPrimary:

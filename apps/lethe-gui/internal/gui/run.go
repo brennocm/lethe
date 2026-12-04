@@ -2,6 +2,7 @@ package gui
 
 import (
 	"context"
+	"errors"
 	"os"
 	"time"
 
@@ -60,6 +61,24 @@ func (u *UI) stream(ctx context.Context) {
 	}
 }
 
+// ErrAuthTimeout and ErrAuthDenied are the administrator password prompt expiring or being
+// refused (Options.StartService, RestartService and Cleanup return them).
+var (
+	ErrAuthTimeout = errors.New("auth timeout")
+	ErrAuthDenied  = errors.New("auth denied")
+)
+
+// sayAuth shows the outcome of an action that asked the administrator password.
+func (u *UI) sayAuth(what string, err error, ok string) {
+	switch {
+	case errors.Is(err, ErrAuthTimeout):
+		err = errors.New(u.t("auth_timeout"))
+	case errors.Is(err, ErrAuthDenied):
+		err = errors.New(u.t("auth_denied"))
+	}
+	u.say(what, err, ok)
+}
+
 // startService asks systemd to start lethe for this operator (polkit asks an administrator's
 // password); the next poll finds the daemon.
 func (u *UI) startService() {
@@ -68,7 +87,6 @@ func (u *UI) startService() {
 	u.svcStatus.SetText(u.t("service_btn_password"))
 	u.svcBusy.Show()
 	u.svcBar.Start()
-	u.setFlash(u.t("service_starting"))
 	u.wg.Add(1)
 	go func() {
 		defer u.wg.Done()
@@ -83,13 +101,12 @@ func (u *UI) startService() {
 		err := u.opt.StartService(ctx)
 		if err != nil {
 			fyne.Do(u.resetStart)
-			u.say(u.t("service_btn"), err, "")
+			u.sayAuth(u.t("service_btn"), err, "")
 			return
 		}
 		fyne.Do(func() {
 			u.svcWait = u.opt.Now().Add(startWait)
 			u.svcStatus.SetText(u.t("service_btn_waiting"))
-			u.setFlash(u.t("service_started"))
 		})
 		u.poll()
 	}()
@@ -136,7 +153,7 @@ func (u *UI) askCleanup() {
 		}
 		u.cleanBtn.Disable()
 		u.cleanOff.Disable()
-		u.setFlash(u.t("service_starting"))
+		u.setFlash(u.t("cleanup_running"))
 		u.wg.Add(1)
 		go func() {
 			defer u.wg.Done()
@@ -144,7 +161,7 @@ func (u *UI) askCleanup() {
 			defer cancel()
 			err := u.opt.Cleanup(ctx)
 			fyne.Do(func() { u.cleanBtn.Enable(); u.cleanOff.Enable() })
-			u.say(u.t("cleanup_btn"), err, u.t("cleanup_done"))
+			u.sayAuth(u.t("cleanup_btn"), err, u.t("cleanup_done"))
 			if err == nil && u.offline == nil {
 				u.poll()
 			}
@@ -175,7 +192,7 @@ func (u *UI) askRestart() {
 			defer cancel()
 			err := u.opt.RestartService(ctx)
 			fyne.Do(u.staleBtn.Enable)
-			u.say(u.t("stale_btn"), err, u.t("stale_done"))
+			u.sayAuth(u.t("stale_btn"), err, u.t("stale_done"))
 			if err == nil {
 				u.poll()
 			}

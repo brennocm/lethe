@@ -1,20 +1,20 @@
-# Perfil de operação do lethe (spec §13). Valide com: lethe profile validate <arquivo>
+# lethe operation profile. Check it with: lethe profile validate <file>
 version: 1
 
 operation:
-  id: "OP-0000-000"              # identificador interno da operação
-  persona: "persona"             # nome da persona usada nesta operação
-  operator: ""                   # pseudônimo do operador (opcional)
+  id: "OP-0000-000"              # internal ID of the operation
+  persona: "persona"             # name of the persona used in this operation
+  operator: ""                   # operator's pseudonym (optional)
 
 egress:
   type: auto                     # wireguard | openvpn | tor | vpn+tor | auto
-  expect_country: NL             # país esperado do IP de saída (ISO 3166-1 alfa-2)
-  expect_asn: []                 # ASNs aceitos para o IP de saída (opcional)
-  endpoints: []                  # "203.0.113.10:51820/udp" quando a descoberta não resolver
+  expect_country: NL             # country the exit IP should be in (ISO 3166-1 alpha-2)
+  expect_asn: []                 # ASNs accepted for the exit IP (optional)
+  endpoints: []                  # "203.0.113.10:51820/udp" when discovery cannot find it
   tor_control: auto              # auto | "127.0.0.1:9151"
-  tor_cookie: auto               # auto | caminho do control_auth_cookie
-  tor_pt_dns_allow: []           # domínios que um PT webtunnel pode resolver fora do túnel
-  allow_vpn_client_dns: false    # deixa o cliente VPN resolver o servidor fora do túnel (evite)
+  tor_cookie: auto               # auto | path to control_auth_cookie
+  tor_pt_dns_allow: []           # domains a webtunnel PT may resolve outside the tunnel
+  allow_vpn_client_dns: false    # let the VPN client resolve its server outside the tunnel (avoid)
 
 expect:
   timezone: UTC
@@ -23,56 +23,56 @@ expect:
   ipv6: false
 
 network:
-  allow_lan: false               # liberar a LAN fora do túnel (evite)
+  allow_lan: false               # allow the LAN outside the tunnel (avoid)
   allow_dhcp: true
-  egress_ifaces: []              # força interfaces como "de saída" (testes, casos exóticos)
-  internal_ifaces: []            # força interfaces como internas
+  egress_ifaces: []              # force interfaces to count as egress (tests, unusual setups)
+  internal_ifaces: []            # force interfaces to count as internal
 
 baseline:
-  file: ~/lethe/baseline.age     # gerada por: lethe baseline create
+  file: ~/lethe/baseline.age     # created by: lethe baseline create
 
 guard:
-  # Começa em off (só observa): nada é bloqueado enquanto você aprende a ferramenta.
-  # Depois de um `lethe selftest` aprovado nesta máquina, troque para strict (recomendado):
-  # o estrito só deixa o túnel passar e é o que impede o vazamento, não só o detecta.
-  mode: off                      # off | reactive | strict (recomendado)
-  arm_confirm: 30s               # no strict, o túnel tem esse tempo para provar que funciona (0 = sem janela)
+  # Starts in off (observe only): nothing is blocked while you learn the tool.
+  # After a complete selftest passes on this machine, switch to strict (recommended):
+  # strict lets only the tunnel through, so it prevents a leak instead of only reporting it.
+  mode: off                      # off | reactive | strict (recommended)
+  arm_confirm: 30s               # in strict, how long the tunnel has to prove it works (0 = no window)
   panic:
-    keep_tunnel: true            # o pânico mantém só o túnel: a VPN pode reconectar e "Sair do pânico" funciona; false bloqueia até o túnel
+    keep_tunnel: true            # panic keeps the tunnel open, so the VPN can reconnect and Leave panic works; false blocks the tunnel too
     link_down: auto              # auto | always | never
 
 active_checks:
   enabled: true
   egress_ip:
-    interval: [180s, 600s]       # intervalo aleatório entre verificações
+    interval: [180s, 600s]       # random interval between checks
     endpoints:
       - https://check.torproject.org/api/ip
       - https://am.i.mullvad.net/json
-  tunnel_dns: []                 # DNS do túnel para o check de IP de saída, se a descoberta não achar
-  dns_leak:                      # teste de vazamento de DNS (só quando o operador pede)
+  tunnel_dns: []                 # tunnel DNS for the exit IP check, if discovery finds none
+  dns_leak:                      # DNS leak test (only when the operator asks)
     domain: bash.ws
     api: https://bash.ws/dnsleak/test/%s?json
 
 processes:
-  deny:                          # processos que revelam identidade
+  deny:                          # programs that reveal identity
     - { match: exe, value: onedrive, severity: CRITICAL }
     - { match: exe, value: dropbox, severity: CRITICAL }
     - { match: exe, value: telegram-desktop, severity: WARNING }
-  kill_on_panic:                 # encerrados no pânico (match: exe | comm | cgroup)
+  kill_on_panic:                 # ended on panic (match: exe | comm | cgroup)
     - { match: exe, value: firefox }
     - { match: exe, value: chromium }
     - { match: exe, value: chrome }
 
 browsers:
-  persona_profiles: []           # ex.: ~/.mozilla/firefox/xxxx.persona
+  persona_profiles: []           # e.g. ~/.mozilla/firefox/xxxx.persona
 
-overrides: {}                    # ex.: NET-009: { severity: WARNING, actions: [alert_tray] }
+overrides: {}                    # e.g. NET-009: { severity: WARNING, actions: [alert_tray] }
 overrides_allow_downgrade: false
 
 storage:
-  dir: ~/lethe/data              # logs, relatórios e estado (de preferência num volume cifrado)
-  log_recipients: []             # chaves públicas age da instituição; vazio = log_identity da baseline
-  sensitive_recipients: []       # quem lê campos sensíveis; vazio = os mesmos de log_recipients
+  dir: ~/lethe/data              # logs, reports and state (an encrypted volume is best)
+  log_recipients: []             # the institution's age public keys; empty = the baseline's log_identity
+  sensitive_recipients: []       # who reads sensitive fields; empty = same as log_recipients
   journald: minimal              # minimal | none
 
 ui:

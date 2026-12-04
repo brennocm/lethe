@@ -2,6 +2,7 @@ package gui
 
 import (
 	"context"
+	"crypto/subtle"
 	"fmt"
 	"os"
 	"strings"
@@ -99,7 +100,7 @@ func (u *UI) buildFirstUse() {
 	f.tunnelNote = wrapped(u.t("first_tunnel_up"))
 	f.tunnelNote.Importance = widget.DangerImportance
 	f.tunnelNote.Hide()
-	network := container.NewVBox(pad(text(u.t("first_net_hint"), colText2, 13, false, false), 0, 4), f.tunnelNote,
+	network := container.NewVBox(wrapped(u.t("first_net_hint")), f.tunnelNote,
 		container.NewGridWithColumns(2, field("net_name", f.netName), field("net_gateway", f.gateway)),
 		field("net_ip", container.NewBorder(nil, nil, nil, f.detectBtn, f.netIP)), f.detectNote,
 		field("net_resolvers", f.resolvers))
@@ -111,7 +112,7 @@ func (u *UI) buildFirstUse() {
 		network = container.NewVBox(wrapped(fmt.Sprintf(u.t("first_base_exists"), base)))
 		passes = container.NewGridWithColumns(2, field("passphrase", f.pass1), field("new_pass2", f.pass2))
 	}
-	persona := container.NewVBox(
+	persona := container.NewVBox(wrapped(u.t("persona_hint")),
 		container.NewGridWithColumns(2, field("op_id", f.opID), field("persona", f.persona)),
 		container.NewGridWithColumns(2, field("egress_type", f.egress), field("expect_country", f.country)),
 		container.NewGridWithColumns(3, field("persona_tz", f.tz), field("persona_locale", f.locale), field("persona_kb", f.kb)))
@@ -272,7 +273,7 @@ func (u *UI) firstAnswers() lsetup.Answers {
 func (u *UI) createFirst() {
 	f := u.firstForm
 	p1, p2 := f.pass1.Take(), f.pass2.Take()
-	if (len(p1) < minPassphrase && !f.baseExists) || len(p1) == 0 || string(p1) != string(p2) {
+	if (len(p1) < minPassphrase && !f.baseExists) || len(p1) == 0 || subtle.ConstantTimeCompare(p1, p2) != 1 {
 		wipe(p1)
 		wipe(p2)
 		u.setFlash(u.t("pass_mismatch"))
@@ -287,7 +288,7 @@ func (u *UI) createFirst() {
 		return
 	}
 	f.createBtn.Disable()
-	u.setFlash(u.t("start_running"))
+	u.setFlash(u.t("first_creating"))
 	u.wg.Add(1)
 	go func() {
 		defer u.wg.Done()

@@ -198,7 +198,7 @@ func TestM13_LayersOfCover(t *testing.T) {
 	for i, l := range Layers {
 		idx[l.Key] = i
 	}
-	if u.layerBadges[idx["layer_net"]].t.Text != "NA SESSÃO" || u.layerBadges[idx["layer_vm"]].t.Text != "VOCÊ" {
+	if u.layerBadges[idx["layer_net"]].t.Text != "SEM VIGILÂNCIA" || u.layerBadges[idx["layer_vm"]].t.Text != "VOCÊ" {
 		t.Fatal("before a session")
 	}
 	u.Apply(armed(), nil) // HOST-005 open
@@ -242,7 +242,7 @@ func TestNET004_QuickCheckWithoutTunnelAndOneAtATime(t *testing.T) {
 		contracts.QuickFinding{Check: "NET-003", Severity: "HIGH", Iface: "eth0"})
 	s, imp := DNSText(r, "en-US")
 	// VPN off: one warning naming the interface once, no per-check lines, no quick-test note
-	if !strings.Contains(s, "No tunnel is up") || !strings.Contains(s, "traffic leaves straight over eth0.") ||
+	if !strings.Contains(s, "No VPN or Tor tunnel is up") || !strings.Contains(s, "traffic leaves straight over eth0,") ||
 		strings.Contains(s, "NET-004") || strings.Contains(s, "Quick test:") || imp != widget.WarningImportance {
 		t.Fatalf("%q %v", s, imp)
 	}
