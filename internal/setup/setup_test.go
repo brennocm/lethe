@@ -35,6 +35,10 @@ func TestM10_SetupCreatesProfileAndBaseline(t *testing.T) {
 	if err != nil || p.Guard.Mode != "off" || !p.Guard.Panic.KeepTunnel || p.Egress.ExpectCountry != "NL" {
 		t.Fatalf("%v %+v", err, p.Guard)
 	}
+	// storage.dir exists and is the operator's, so root never makes it at the first arm
+	if fi, err := os.Stat(p.Storage.Dir); err != nil || !fi.IsDir() || fi.Mode().Perm() != 0o700 {
+		t.Fatalf("storage.dir: %v %v", fi, err)
+	}
 	enc, _ := os.ReadFile(p.Baseline.File)
 	b, err := baseline.Decrypt(enc, []byte("lab passphrase"))
 	if err != nil || len(b.Networks) != 1 || b.Networks[0].Resolvers[0] != "198.51.100.53" {

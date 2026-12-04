@@ -3,9 +3,13 @@ package daemon
 import (
 	"errors"
 	"fmt"
+	"io"
+	"os"
 	"sort"
 	"strings"
 	"time"
+
+	"golang.org/x/sys/unix"
 
 	"lethe/internal/checks"
 	"lethe/internal/contracts"
@@ -243,8 +247,19 @@ func (d *Daemon) terminalLocked(ev contracts.Event) {
 		line = d.sess.base.Redact(line)
 	}
 	line = platform.TermSafe(line)
-	if ev.Severity == contracts.SeverityCritical {
-		line = "\a" + line
+	if ev.Severity == contracts.SeverityCritical && isTerminal(d.cfg.Out) {
+		line = "\a" + line // the bell rings on a terminal; in the journal it is binary data
 	}
 	_, _ = fmt.Fprintln(d.cfg.Out, line)
+}
+
+// isTerminal says whether w is a terminal (portable mode in a shell), not the service's journal
+// or a test buffer.
+func isTerminal(w io.Writer) bool {
+	f, ok := w.(*os.File)
+	if !ok {
+		return false
+	}
+	_, err := unix.IoctlGetTermios(int(f.Fd()), unix.TCGETS)
+	return err == nil
 }

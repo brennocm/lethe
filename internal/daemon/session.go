@@ -63,6 +63,27 @@ type ArmResult struct {
 // ErrPreflight is returned when the preflight fails and the arm was not forced.
 var ErrPreflight = errors.New("preflight failed (use --force --reason to arm anyway)")
 
+// PreflightMessage is the IPC message of an arm the preflight stopped: the reason, without the
+// IPC wrapper it may already carry, then the result and the checks that failed, so a client can
+// name them ("... (preflight FAIL: TUN-001, NET-004)").
+func PreflightMessage(err error, rep preflight.Report) string {
+	msg := err.Error()
+	var ie *ipc.Error
+	if errors.As(err, &ie) {
+		msg = ie.Message
+	}
+	var failed []string
+	for _, c := range rep.Checks {
+		if c.Status == preflight.Fail {
+			failed = append(failed, c.ID)
+		}
+	}
+	if len(failed) == 0 {
+		return fmt.Sprintf("%s (preflight %s)", msg, rep.Result)
+	}
+	return fmt.Sprintf("%s (preflight %s: %s)", msg, rep.Result, strings.Join(failed, ", "))
+}
+
 // ErrForceTunnel refuses --force over a tunnel failure with a guard that blocks (spec §10.6
 // item 1): the guard would cut the network as soon as it was applied.
 var ErrForceTunnel = errors.New("preflight failed and --force does not apply: with this guard the network would be cut because the tunnel is not working; connect the tunnel, or arm with --guard off to only observe")
@@ -353,6 +374,7 @@ func (d *Daemon) openSession(prof *profile.Profile, base *baseline.Baseline, mod
 // levels are created and changed through descriptors that never follow a symlink (the operator
 // owns storage.dir; a planted sessions -> /etc must not get chowned).
 func (d *Daemon) sessionDir(storage, id string) (*os.File, error) {
+	_, statErr := os.Stat(storage)
 	if err := os.MkdirAll(storage, 0o700); err != nil {
 		return nil, fmt.Errorf("storage: %w", err)
 	}
@@ -361,6 +383,11 @@ func (d *Daemon) sessionDir(storage, id string) (*os.File, error) {
 		return nil, fmt.Errorf("storage: %w", err)
 	}
 	defer func() { _ = st.Close() }()
+	if errors.Is(statErr, os.ErrNotExist) {
+		if err := d.handOver(storage); err != nil {
+			return nil, fmt.Errorf("storage: %w", err)
+		}
+	}
 	sessions, err := platform.MkdirAt(st, "sessions", 0o700)
 	if err != nil {
 		return nil, fmt.Errorf("storage: %w", err)
@@ -376,6 +403,37 @@ func (d *Daemon) sessionDir(storage, id string) (*os.File, error) {
 		return nil, fmt.Errorf("storage: %w", err)
 	}
 	return dir, nil
+}
+
+// handOver gives a storage.dir root just created to the operator (0700), as the first use would
+// have made it: otherwise the operator could not read their own reports. Only when its parent
+// already belongs to the operator, who could have made it there (a profile pointing storage.dir
+// somewhere of root's gets no operator-owned directory out of the daemon), and only the empty,
+// root-owned directory just made, opened without following a symlink the operator could have
+// put in its place.
+func (d *Daemon) handOver(path string) error {
+	uid, gid := d.cfg.Operator.UID, d.cfg.Operator.GID
+	if !isRoot() || uid <= 0 {
+		return nil
+	}
+	var ps unix.Stat_t
+	if err := unix.Stat(filepath.Dir(path), &ps); err != nil || int(ps.Uid) != uid {
+		return nil //nolint:nilerr // not the operator's parent: the directory stays root's
+	}
+	fd, err := unix.Open(path, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return &os.PathError{Op: "open", Path: path, Err: err}
+	}
+	dir := os.NewFile(uintptr(fd), path) // #nosec G115 -- fd from open(2)
+	defer func() { _ = dir.Close() }()
+	var st unix.Stat_t
+	if err := unix.Fstat(fd, &st); err != nil {
+		return &os.PathError{Op: "stat", Path: path, Err: err}
+	}
+	if st.Uid != 0 || st.Nlink != 2 {
+		return nil // not the directory just made: left as it is
+	}
+	return platform.SecureDir(dir, uid, gid, 0o700)
 }
 
 func recipients(keys []string, base *baseline.Baseline) ([]age.Recipient, error) {

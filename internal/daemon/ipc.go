@@ -2,11 +2,10 @@ package daemon
 
 import (
 	"encoding/json"
-	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 
 	"lethe/internal/buildinfo"
 	"lethe/internal/contracts"
@@ -202,8 +201,8 @@ func (d *Daemon) routes() {
 			return nil, err
 		}
 		res, rep, err := d.Arm(req)
-		if errors.Is(err, ErrPreflight) || (err != nil && rep.Result != "") {
-			return nil, &ipc.Error{Code: ipc.CodeState, Message: fmt.Sprintf("%v (preflight %s)", err, rep.Result)}
+		if err != nil && rep.Result != "" && strings.Contains(err.Error(), "preflight failed") {
+			return nil, &ipc.Error{Code: ipc.CodeState, Message: PreflightMessage(err, rep)}
 		}
 		return res, err
 	})

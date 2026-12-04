@@ -46,7 +46,7 @@ type Answers struct {
 // Defaults are the assistant's suggestions.
 func Defaults(home string) Answers {
 	return Answers{Dir: filepath.Join(home, "lethe"), OpID: "OP-0000-000", Persona: "persona", Egress: "auto",
-		Country: "NL", Timezone: "UTC", Locale: "en_US.UTF-8", Keyboard: "us", Network: baseline.Network{Name: "casa"}}
+		Country: "NL", Timezone: "UTC", Locale: "en_US.UTF-8", Keyboard: "us", Network: baseline.Network{Name: "home"}}
 }
 
 // Paths of the files under dir.
@@ -106,6 +106,11 @@ func Create(a Answers, home string, pass []byte, now time.Time, version string) 
 		return "", fmt.Errorf("%s already exists; refusing to overwrite", profPath)
 	}
 	if err := os.MkdirAll(a.Dir, 0o700); err != nil {
+		return "", err
+	}
+	// storage.dir is the operator's: made here, as the operator, or root would make it at the
+	// first arm and the operator could not read their own reports
+	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		return "", err
 	}
 	if enc, err := os.ReadFile(basePath); err == nil && len(pass) > 0 { // #nosec G304 -- the operator's own dir
