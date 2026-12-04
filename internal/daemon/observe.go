@@ -52,10 +52,17 @@ func (d *Daemon) findingLocked(f checks.Finding) {
 // and their actions executed. Actions run before the journal write: blocking comes first.
 func (d *Daemon) alertLocked(ev contracts.Event) {
 	dec := d.eng.Observe(ev)
-	if dec.DryRun || dec.Alert == nil || (!dec.New && !dec.Escalated) {
+	if dec.DryRun || dec.Alert == nil {
 		return
 	}
 	a := dec.Alert
+	if !dec.New && !dec.Escalated {
+		if dec.NewMember { // another destination of a tunnel-down group: in the log, no actions
+			ev.AlertID, ev.Severity, ev.Actions = a.ID, a.Severity, nil
+			d.appendLocked(ev)
+		}
+		return
+	}
 	ev.AlertID, ev.Severity = a.ID, a.Severity
 	ev.Actions = nil
 	for _, act := range dec.Actions {

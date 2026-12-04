@@ -108,7 +108,7 @@ type UI struct {
 	blockWhat  *widget.Label
 	blockText  *widget.Label
 	flash      *widget.Label
-	flashFade  string    // a success message that goes after flashLife (fadeFlash)
+	flashFade  string // a success message that goes after flashLife (fadeFlash)
 	flashUntil time.Time
 	flashBox   *card // the flash in a card with a button to dismiss it
 
@@ -555,6 +555,9 @@ func (u *UI) showPreflight(ids []string, path string) {
 	}
 	body.Add(widget.NewSeparator())
 	body.Add(wrapped(u.t("preflight_force_note")))
+	if slices.Contains(ids, "TUN-001") { // no tunnel: every connection will show up as a leak
+		body.Add(wrapped(u.t("preflight_no_tunnel")))
+	}
 	reason := widget.NewEntry()
 	reason.SetPlaceHolder(u.t("preflight_reason_hint"))
 	pass := NewSecretEntry()
@@ -1132,6 +1135,12 @@ func (u *UI) fillAlert(a contracts.AlertView) {
 	}
 	if d := Details(u.evs, a.ID); d != "" {
 		for _, o := range whiteWrap(d, 90) { // a long program path would run past the column
+			o.(*canvas.Text).TextSize = 16
+			b.Add(o)
+		}
+	}
+	if a.TunnelDown { // one alert for the whole outage, not one per connection
+		for _, o := range whiteWrap(fmt.Sprintf(u.t("alert_tunnel_down"), max(a.Destinations, 1)), 80) {
 			o.(*canvas.Text).TextSize = 16
 			b.Add(o)
 		}

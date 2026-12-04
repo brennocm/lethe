@@ -34,6 +34,9 @@ type Decision struct {
 	Actions      []Action // responses to execute now (empty when deduplicated)
 	DryRun       bool     // selftest: report the plan, execute nothing
 	EnteredPanic bool     // the session moved to PANIC because of this event
+	// NewMember: the event joined a TunnelDown alert with a destination it had not seen. The
+	// daemon journals it (no actions), so every destination stays in the session log.
+	NewMember bool
 }
 
 // Errors returned by engine operations.
@@ -139,16 +142,22 @@ func (e *Engine) observeAlert(ev contracts.Event) Decision {
 	}
 	now := e.clock.Now()
 	key := DedupKey(ev)
+	member, grouped := key, false
+	if bareChecks[ev.Check] && e.tunnelDown() {
+		key, grouped = ev.Check+"|"+ev.Str("iface")+"|tunnel_down", true
+	}
 
 	if a := e.findOpen(key); a != nil {
 		a.Count++
 		a.LastSeen = now
 		a.clearSince = time.Time{}
+		d := Decision{Alert: a, NewMember: grouped && a.addMember(member)}
 		if sev.Rank() <= a.Severity.Rank() {
-			return Decision{Alert: a} // deduplicated: no new actions
+			return d // deduplicated: no new actions
 		}
 		a.Severity = sev // only ever raised, never lowered (principle 9)
-		return e.withActions(Decision{Alert: a, Escalated: true}, sev, ov)
+		d.Escalated = true
+		return e.withActions(d, sev, ov)
 	}
 
 	if !e.makeRoom() {
@@ -168,7 +177,10 @@ func (e *Engine) observeAlert(ev contracts.Event) Decision {
 	}
 	a := &Alert{
 		ID: formatAlertID(e.nextID), Check: ev.Check, Severity: sev, Key: key, State: AlertOpen,
-		Count: 1, FirstSeen: now, LastSeen: now, Source: ev.Source,
+		Count: 1, FirstSeen: now, LastSeen: now, Source: ev.Source, TunnelDown: grouped,
+	}
+	if grouped {
+		a.addMember(member)
 	}
 	e.nextID++
 	e.alerts = append(e.alerts, a)
@@ -246,12 +258,40 @@ func (e *Engine) findOpen(key string) *Alert {
 		if a.Key != key {
 			continue
 		}
-		if a.State == AlertOpen || (a.State == AlertAcknowledged && !IsPointCheck(a.Check)) {
+		// a grouped alert is the tunnel-down condition seen through traffic: acknowledged, it
+		// absorbs the rest of that outage instead of bringing the full screen back per connection
+		if a.State == AlertOpen || (a.State == AlertAcknowledged && (!IsPointCheck(a.Check) || a.TunnelDown)) {
 			return a
 		}
 	}
 	return nil
 }
+
+// tunnelDown reports whether a TUN-001 alert is unresolved: no tunnel carries the traffic, so
+// every frame on an egress interface is the same fact, not a separate leak.
+func (e *Engine) tunnelDown() bool {
+	for _, a := range e.alerts {
+		if a.Check == "TUN-001" && a.Unresolved() {
+			return true
+		}
+	}
+	return false
+}
+
+// addMember records a destination key in a grouped alert and reports whether it was new.
+func (a *Alert) addMember(k string) bool {
+	if a.members[k] || len(a.members) >= maxMembers {
+		return false
+	}
+	if a.members == nil {
+		a.members = map[string]bool{}
+	}
+	a.members[k] = true
+	return true
+}
+
+// Members is how many destinations a TunnelDown alert has absorbed (at most maxMembers).
+func (a *Alert) Members() int { return len(a.members) }
 
 func (e *Engine) observeResolved(ev contracts.Event) {
 	if ev.Source == contracts.SourceAgent {

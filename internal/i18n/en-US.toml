@@ -430,6 +430,8 @@ route_tunnel_down = "No tunnel is up, so the exit check cannot run. Connect the 
 end_ok = "Session ended. Its report is under Reports."
 unpanic_ok = "Panic lifted. The network is back."
 selftest_full_ask = "The complete selftest cuts the network for about a second to prove the block works."
+alert_tunnel_down = "No tunnel is up, so every connection leaves this way. lethe keeps it as this one alert while the tunnel is down instead of one per connection; each destination still goes to the session log (%d so far)."
+preflight_no_tunnel = "No tunnel is up: every connection leaves with your real IP and lethe reports it as traffic outside the tunnel, in one alert while the tunnel stays down. Start this way only to try lethe out."
 
 [actions]
 alert_tray = "Tray alert."

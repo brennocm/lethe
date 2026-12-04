@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
 
@@ -802,5 +803,27 @@ func TestM13_PanelShowsTheSessionFingerprint(t *testing.T) {
 	u.Apply(contracts.Status{State: "READY", Color: "GRAY"}, nil)
 	if u.fpLine.Visible() {
 		t.Fatalf("fingerprint shown with no session")
+	}
+}
+
+// A NET-001 grouped while the tunnel is down says so on the full screen, with how many
+// destinations it holds, so the operator knows it will not come back per connection.
+func TestNET001_GUIAlertSaysTunnelDown(t *testing.T) {
+	st, evs := critical()
+	for i := range st.Alerts {
+		if st.Alerts[i].Severity == "CRITICAL" {
+			st.Alerts[i].TunnelDown, st.Alerts[i].Destinations = true, 4
+		}
+	}
+	u, _, _ := setup(t, st)
+	u.Apply(st, evs)
+	var all []string
+	for _, o := range u.alertBody.Objects {
+		if tx, ok := o.(*canvas.Text); ok {
+			all = append(all, tx.Text)
+		}
+	}
+	if got := strings.Join(all, " "); !strings.Contains(got, "Nenhum túnel de pé") || !strings.Contains(got, "(4 até agora)") {
+		t.Fatalf("%q", got)
 	}
 }

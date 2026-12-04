@@ -39,6 +39,10 @@ type AlertView struct {
 	FirstSeen time.Time `json:"first_seen"`
 	LastSeen  time.Time `json:"last_seen"`
 	Acked     bool      `json:"acked"`
+	// TunnelDown: the alert groups the traffic that left outside the tunnel while TUN-001 was
+	// open, Destinations of them (spec §10.2)
+	TunnelDown   bool `json:"tunnel_down,omitempty"`
+	Destinations int  `json:"destinations,omitempty"`
 }
 
 // SensorView is one heartbeat source.

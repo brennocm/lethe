@@ -70,11 +70,22 @@ func TestM81_StatusFieldsInSchema(t *testing.T) {
 	if err := json.Unmarshal(raw, &s); err != nil {
 		t.Fatal(err)
 	}
-	typ := reflect.TypeFor[Status]()
-	for i := range typ.NumField() {
-		name, _, _ := strings.Cut(typ.Field(i).Tag.Get("json"), ",")
-		if _, ok := s.Properties[name]; !ok {
-			t.Errorf("Status.%s (%q) is not in the status schema", typ.Field(i).Name, name)
+	var alerts struct {
+		Items struct {
+			Properties map[string]json.RawMessage `json:"properties"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal(s.Properties["alerts"], &alerts); err != nil {
+		t.Fatal(err)
+	}
+	for typ, props := range map[reflect.Type]map[string]json.RawMessage{
+		reflect.TypeFor[Status](): s.Properties, reflect.TypeFor[AlertView](): alerts.Items.Properties,
+	} {
+		for i := range typ.NumField() {
+			name, _, _ := strings.Cut(typ.Field(i).Tag.Get("json"), ",")
+			if _, ok := props[name]; !ok {
+				t.Errorf("%s.%s (%q) is not in the status schema", typ.Name(), typ.Field(i).Name, name)
+			}
 		}
 	}
 }

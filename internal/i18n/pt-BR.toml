@@ -432,6 +432,8 @@ route_tunnel_down = "Nenhum túnel de pé, então o check de saída não roda. C
 end_ok = "Sessão encerrada. O relatório fica em Relatórios."
 unpanic_ok = "Pânico desfeito. A rede voltou."
 selftest_full_ask = "O selftest completo corta a rede por cerca de um segundo para provar que o bloqueio funciona."
+alert_tunnel_down = "Nenhum túnel de pé, então toda conexão sai por aqui. Enquanto o túnel estiver caído, o lethe mantém isso neste único alerta em vez de um por conexão; cada destino continua no log da sessão (%d até agora)."
+preflight_no_tunnel = "Nenhum túnel de pé: toda conexão sai com o seu IP real e o lethe a registra como tráfego fora do túnel, num único alerta enquanto o túnel estiver caído. Comece assim só para experimentar o lethe."
 
 [actions]
 alert_tray = "Alerta na bandeja."

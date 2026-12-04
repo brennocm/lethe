@@ -575,6 +575,7 @@ Falhas de **túnel** (TUN-001, TUN-003 e TUN-008 em CRITICAL) não podem ser con
 `aberto → reconhecido → resolvido` (e `aberto → resolvido` direto, quando a condição some sozinha).
 
 - Chave de deduplicação: `(check, iface, dst, dport, proc.exe)`. Eventos com a mesma chave em menos de 5 s incrementam o contador do alerta aberto, em vez de abrir outro.
+- **Túnel caído:** enquanto um alerta TUN-001 não estiver resolvido, NET-001, NET-012 e DNS-001 usam a chave `(check, iface)`: sem túnel, toda conexão sai pela interface física e é o mesmo fato, não um vazamento por destino. O alerta agrupado (`tunnel_down: true` no `status`, com `destinations`) abre e executa as respostas uma vez; cada destino novo (até 1024 por alerta) ainda entra no log como `check.alert` com o ID do alerta e sem ações. Reconhecido, ele absorve o resto da queda em vez de reabrir a cada conexão. Com o túnel de volta (TUN-001 resolvido), cada vazamento volta a ter a chave completa (ADR 0020).
 - Alertas **pontuais** (NET-001, NET-002, NET-009, NET-012, DNS-001) são resolvidos automaticamente após 10 s sem nova ocorrência. Alertas de **condição** (NET-003, TUN-001 etc.) são resolvidos quando a condição deixa de valer por ≥ 10 s.
 - Um CRITICAL resolvido mas **não reconhecido** continua contando para o unpanic e aparece no relatório como "não reconhecido".
 - Reconhecer um CRITICAL é ação sensível (§17.3): exige motivo e passphrase.

@@ -28,7 +28,9 @@
           "count": { "type": "integer", "minimum": 1 },
           "first_seen": { "type": "string" },
           "last_seen": { "type": "string" },
-          "acked": { "type": "boolean" }
+          "acked": { "type": "boolean" },
+          "tunnel_down": { "type": "boolean" },
+          "destinations": { "type": "integer", "minimum": 1 }
         }
       }
     },

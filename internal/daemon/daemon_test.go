@@ -869,3 +869,42 @@ func TestTUN006_EndpointMovesAbroad(t *testing.T) {
 	}
 	_, _ = f.d.Disarm()
 }
+
+// With TUN-001 open, NET-001 opens one alert per interface; each new destination is still
+// journaled (with that alert's ID and no actions), a repeat is not.
+func TestNET001_TunnelDownGroupJournalsEachDestination(t *testing.T) {
+	f := newFixture(t)
+	res := f.arm(t, "off")
+	f.d.deliver(f.d.sess, checks.Finding{Check: "TUN-001", Severity: contracts.SeverityCritical, Data: map[string]any{"reason": "no_tunnel"}})
+	other := leak()
+	other.Data = map[string]any{"iface": "eth0", "proto": "tcp", "dst": "192.0.2.10", "dport": 443, "len": 60}
+	f.d.deliver(f.d.sess, leak(), other, leak())
+	st := f.d.Status()
+	var net []contracts.AlertView
+	for _, a := range st.Alerts {
+		if a.Check == "NET-001" {
+			net = append(net, a)
+		}
+	}
+	if len(net) != 1 || !net[0].TunnelDown || net[0].Destinations != 2 || net[0].Count != 3 {
+		t.Fatalf("%+v", net)
+	}
+	if err := contracts.Validate("status", st); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.d.Disarm(); err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, e := range f.events(t, res.Dir) {
+		if e.Type == contracts.EvCheckAlert && e.Check == "NET-001" {
+			if e.AlertID != net[0].ID {
+				t.Fatalf("alert id %q", e.AlertID)
+			}
+			n++
+		}
+	}
+	if n != 2 {
+		t.Fatalf("%d NET-001 events journaled, want one per destination", n)
+	}
+}

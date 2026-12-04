@@ -369,3 +369,49 @@ func TestEngine_AlertOverflowFoldsIntoOneAlert(t *testing.T) {
 		t.Fatalf("degraded %v", e.Degraded())
 	}
 }
+
+// With TUN-001 open every frame leaving bare is the same fact: one alert per check and
+// interface, one full-screen, each new destination still reported for the log; acknowledged,
+// it absorbs the rest of the outage. Once the tunnel is back, a frame is a leak of its own again.
+func TestNET001_GroupedWhileTunnelDown(t *testing.T) {
+	e, clk := newTestEngine(GuardOff, StateArmed)
+	tun := e.Observe(cond("TUN-001", contracts.SeverityCritical, contracts.SourceDaemon))
+	d1 := e.Observe(leak("NET-001", contracts.SeverityCritical, "192.0.2.1"))
+	d2 := e.Observe(leak("NET-001", contracts.SeverityCritical, "192.0.2.2"))
+	d3 := e.Observe(leak("NET-001", contracts.SeverityCritical, "192.0.2.2"))
+	if !d1.New || !d1.Alert.TunnelDown || d2.New || d2.Alert != d1.Alert || !d2.NewMember || d3.NewMember || len(d2.Actions) != 0 {
+		t.Fatalf("grouping: %+v %+v %+v", d1, d2, d3)
+	}
+	if d1.Alert.Count != 3 || d1.Alert.Members() != 2 {
+		t.Fatalf("count %d members %d", d1.Alert.Count, d1.Alert.Members())
+	}
+	if d := e.Observe(leak("DNS-001", contracts.SeverityCritical, "192.0.2.53")); !d.New || d.Alert == d1.Alert {
+		t.Fatal("each check keeps its own group")
+	}
+	if _, err := e.Ack(d1.Alert.ID, "testing without the VPN", true); err != nil {
+		t.Fatal(err)
+	}
+	if d := e.Observe(leak("NET-001", contracts.SeverityCritical, "192.0.2.3")); d.New || d.Alert != d1.Alert || len(d.Actions) != 0 || !d.NewMember {
+		t.Fatalf("acknowledged, the group absorbs the outage: %+v", d)
+	}
+	e.Observe(contracts.Event{Type: contracts.EvCheckResolved, Check: "TUN-001", Source: contracts.SourceDaemon})
+	clk.Advance(11 * time.Second)
+	e.Tick()
+	if tun.Alert.Unresolved() {
+		t.Fatal("TUN-001 should have resolved")
+	}
+	if d := e.Observe(leak("NET-001", contracts.SeverityCritical, "192.0.2.3")); !d.New || d.Alert.TunnelDown {
+		t.Fatalf("tunnel back: a leak is its own alert again: %+v", d)
+	}
+}
+
+// In strict, the first grouped frame still engages the panic: grouping only spares repeats.
+func TestNET001_GroupedStillPanicsInStrict(t *testing.T) {
+	e, _ := newTestEngine(GuardOff, StateArmed)
+	e.cfg.Guard = GuardStrict
+	e.alerts = append(e.alerts, &Alert{ID: "A-0001", Check: "TUN-001", Severity: contracts.SeverityWarning, State: AlertOpen, Key: "TUN-001||||"})
+	e.nextID = 2
+	if d := e.Observe(leak("NET-001", contracts.SeverityCritical, "192.0.2.1")); !d.New || !d.EnteredPanic || !d.Alert.TunnelDown {
+		t.Fatalf("%+v", d)
+	}
+}

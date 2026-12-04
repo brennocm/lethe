@@ -29,7 +29,8 @@ func (d *Daemon) Status() Status {
 	st.Session, st.Fingerprint, st.Guard, st.StartedAt, st.AuthSalt = s.id, s.journal.Fingerprint(), string(s.guardMode), &t, s.salt
 	for _, a := range d.eng.Alerts() {
 		st.Alerts = append(st.Alerts, AlertView{ID: a.ID, Check: a.Check, Severity: string(a.Severity), State: string(a.State),
-			Count: a.Count, FirstSeen: a.FirstSeen.UTC(), LastSeen: a.LastSeen.UTC(), Acked: a.Acked})
+			Count: a.Count, FirstSeen: a.FirstSeen.UTC(), LastSeen: a.LastSeen.UTC(), Acked: a.Acked,
+			TunnelDown: a.TunnelDown, Destinations: a.Members()})
 	}
 	st.Degraded = append(st.Degraded, d.eng.Degraded()...)
 	for src := range s.beats {
