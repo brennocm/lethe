@@ -76,12 +76,26 @@ func readReport(path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return strings.Map(func(r rune) rune {
+	return unescapeMD(strings.Map(func(r rune) rune {
 		if shown(r) {
 			return r
 		}
 		return -1
-	}, string(raw)), nil
+	}, string(raw))), nil
+}
+
+// unescapeMD drops the backslashes the report puts before Markdown punctuation (it escapes
+// untrusted text so a Markdown viewer makes no link or image of it). The panel shows the report
+// as plain text, which interprets nothing, so "\(NET-003\)" reads "(NET-003)".
+func unescapeMD(s string) string {
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		if s[i] == '\\' && i+1 < len(s) && strings.IndexByte("\\`*_[]()!|~", s[i+1]) >= 0 {
+			i++
+		}
+		b.WriteByte(s[i])
+	}
+	return b.String()
 }
 
 // shown: a rune the report may draw. Control characters (C0, DEL, C1) and the bidi overrides

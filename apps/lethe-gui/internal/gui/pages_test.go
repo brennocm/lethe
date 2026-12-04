@@ -1,6 +1,8 @@
 package gui
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -254,5 +256,16 @@ func TestM13_EventBurstIsOneBatch(t *testing.T) {
 	close(ch)
 	if b := Drain(ch, contracts.Event{}, 10); len(b) != 3 || b[2].Seq != 5 {
 		t.Fatalf("%+v", b)
+	}
+}
+
+// The report is shown as plain text, so the Markdown escapes the report puts before
+// punctuation are dropped for reading; control characters still are.
+func TestM13_ReportReadsWithoutEscapes(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "report.md")
+	_ = os.WriteFile(p, []byte("- CRITICAL alert A-0001 \\(NET-003\\) by \\[x\\]\\\\y\x1b[31m\n"), 0o600)
+	got, err := readReport(p)
+	if err != nil || got != "- CRITICAL alert A-0001 (NET-003) by [x]\\y[31m\n" {
+		t.Fatalf("%q %v", got, err)
 	}
 }
