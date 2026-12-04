@@ -108,6 +108,8 @@ type UI struct {
 	blockWhat  *widget.Label
 	blockText  *widget.Label
 	flash      *widget.Label
+	flashFade  string    // a success message that goes after flashLife (fadeFlash)
+	flashUntil time.Time
 	flashBox   *card // the flash in a card with a button to dismiss it
 
 	// overview
@@ -863,6 +865,7 @@ func FingerprintLine(st contracts.Status, lang string) string {
 
 // Apply shows st and adds evs (UI thread).
 func (u *UI) Apply(st contracts.Status, evs []contracts.Event) {
+	u.expireFlash()
 	u.st = st
 	u.evs = MergeEvents(u.evs, evs, maxEvents)
 	if st.Session != u.mutedSess { // hiding a warning lasts one session
@@ -1253,15 +1256,21 @@ func (u *UI) say(what string, err error, ok string) {
 // flashLife is how long a success message stays on the panel.
 const flashLife = 10 * time.Second
 
-// fadeFlash clears msg after flashLife unless another message took its place.
+// fadeFlash clears msg after flashLife unless another message took its place. The poll (once a
+// second) does it on the UI thread, by the panel's clock, so no timer goroutine touches widgets.
 func (u *UI) fadeFlash(msg string) {
-	time.AfterFunc(flashLife, func() {
-		fyne.Do(func() {
-			if u.flash.Text == msg {
-				u.setFlash("")
-			}
-		})
-	})
+	u.flashFade, u.flashUntil = msg, u.opt.Now().Add(flashLife)
+}
+
+// expireFlash runs on the UI thread at every Apply.
+func (u *UI) expireFlash() {
+	if u.flashFade == "" || u.opt.Now().Before(u.flashUntil) {
+		return
+	}
+	if u.flash.Text == u.flashFade {
+		u.setFlash("")
+	}
+	u.flashFade = ""
 }
 
 // setFlash shows the outcome of the last action; an empty one takes no room.
