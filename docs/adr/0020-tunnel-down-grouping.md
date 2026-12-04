@@ -23,7 +23,9 @@ noise, not information.
   still engages the panic). Each new destination, up to 1024 per alert, is still journaled as a
   `check.alert` with the alert's ID and no actions, so the log keeps every destination.
 - Acknowledged, it absorbs the rest of the outage like a condition, instead of reopening per
-  connection. It auto-resolves as a point alert, 10 s after its last frame.
+  connection. A pause in the traffic does not resolve it while TUN-001 is open (testing on the
+  desktop, a 10 s quiet spell resolved it and the next connection brought the full screen
+  back); once the tunnel is back it resolves as a point alert, 10 s after its last frame.
 - Once TUN-001 resolves, a frame is a leak of its own again, with the full key.
 - `status` marks the alert `tunnel_down` with `destinations`; the full-screen alert explains it,
   and the GUI's preflight dialog warns, before forcing a start with no tunnel, that every

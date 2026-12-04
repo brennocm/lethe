@@ -316,12 +316,14 @@ func (e *Engine) observeResolved(ev contracts.Event) {
 // Tick resolves alerts whose resolution window elapsed and returns them.
 func (e *Engine) Tick() []*Alert {
 	now := e.clock.Now()
+	down := e.tunnelDown()
 	var resolved []*Alert
 	for _, a := range e.alerts {
 		if !a.Unresolved() {
 			continue
 		}
-		point := IsPointCheck(a.Check) && now.Sub(a.LastSeen) >= resolveWindow
+		// a tunnel-down group lasts the whole outage: a quiet moment is not the tunnel back
+		point := IsPointCheck(a.Check) && now.Sub(a.LastSeen) >= resolveWindow && (!a.TunnelDown || !down)
 		cond := !IsPointCheck(a.Check) && !a.clearSince.IsZero() && now.Sub(a.clearSince) >= resolveWindow
 		if point || cond {
 			a.State, a.ResolvedAt = AlertResolved, now

@@ -394,11 +394,18 @@ func TestNET001_GroupedWhileTunnelDown(t *testing.T) {
 	if d := e.Observe(leak("NET-001", contracts.SeverityCritical, "192.0.2.3")); d.New || d.Alert != d1.Alert || len(d.Actions) != 0 || !d.NewMember {
 		t.Fatalf("acknowledged, the group absorbs the outage: %+v", d)
 	}
+	// a quiet minute during the outage does not end the group: the next connection joins it
+	clk.Advance(time.Minute)
+	e.Tick()
+	if d := e.Observe(leak("NET-001", contracts.SeverityCritical, "192.0.2.4")); d.New || d.Alert != d1.Alert {
+		t.Fatalf("a pause in the traffic reopened the group: %+v", d)
+	}
 	e.Observe(contracts.Event{Type: contracts.EvCheckResolved, Check: "TUN-001", Source: contracts.SourceDaemon})
 	clk.Advance(11 * time.Second)
-	e.Tick()
-	if tun.Alert.Unresolved() {
-		t.Fatal("TUN-001 should have resolved")
+	e.Tick() // TUN-001 resolves...
+	e.Tick() // ...and the group with the next tick
+	if tun.Alert.Unresolved() || d1.Alert.Unresolved() {
+		t.Fatal("TUN-001 and then its group should have resolved")
 	}
 	if d := e.Observe(leak("NET-001", contracts.SeverityCritical, "192.0.2.3")); !d.New || d.Alert.TunnelDown {
 		t.Fatalf("tunnel back: a leak is its own alert again: %+v", d)
