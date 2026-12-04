@@ -321,6 +321,13 @@ func TestM7_ArmObserveDisarm(t *testing.T) {
 	if err != nil || !strings.Contains(string(rep), "NET-001") {
 		t.Fatalf("report.md: %v\n%s", err, rep)
 	}
+	// the report names the session (spec §14.5): its guard mode and the hashes of the profile
+	// and the sealed baseline, never their content
+	for _, want := range []string{"| Guard mode | off |", "| Profile hash | " + sum(f.prof), "| Baseline hash | " + sum(f.base)} {
+		if !strings.Contains(string(rep), want) {
+			t.Errorf("report.md lacks %q", want)
+		}
+	}
 }
 
 func TestM7_WrongPassphraseLocksArm(t *testing.T) {

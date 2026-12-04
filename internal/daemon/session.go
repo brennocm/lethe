@@ -3,7 +3,9 @@ package daemon
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -209,7 +211,7 @@ func (d *Daemon) armLocked(req ArmRequest) (ArmResult, preflight.Report, error) 
 		cmd = engine.CmdArmForce
 	}
 
-	s, err := d.openSession(prof, base, mode, req.Passphrase, now)
+	s, err := d.openSession(prof, base, mode, req.Passphrase, now, sum(req.Profile), sum(req.Baseline))
 	if err != nil {
 		return ArmResult{}, rep, err
 	}
@@ -308,7 +310,14 @@ func (s *session) dir() string { return filepath.Join(s.prof.Storage.Dir, "sessi
 func (s *session) ioDir() string { return platform.FDPath(s.dirF) }
 
 // openSession derives the IPC key, opens the journal and builds the executor.
-func (d *Daemon) openSession(prof *profile.Profile, base *baseline.Baseline, mode engine.GuardMode, pass []byte, now time.Time) (*session, error) {
+// sum is the SHA-256 the report names the profile and the sealed baseline by (spec §14.5:
+// their hashes, never their content).
+func sum(b []byte) string {
+	h := sha256.Sum256(b)
+	return hex.EncodeToString(h[:])
+}
+
+func (d *Daemon) openSession(prof *profile.Profile, base *baseline.Baseline, mode engine.GuardMode, pass []byte, now time.Time, profSum, baseSum string) (*session, error) {
 	id, err := newUUID()
 	if err != nil {
 		return nil, err
@@ -353,7 +362,10 @@ func (d *Daemon) openSession(prof *profile.Profile, base *baseline.Baseline, mod
 		Dir: s.ioDir(), Session: id, Recipients: recips, SensitiveRecipients: sens,
 		Now: d.cfg.Now, Mono: d.cfg.Mono, ReaderGID: gid,
 		StartData: map[string]any{
-			"tool_version": d.cfg.ToolVersion, "guard": string(mode), "operation": prof.Operation.ID,
+			"tool_version": d.cfg.ToolVersion, "guard_mode": string(mode), "operation": prof.Operation.ID,
+			// the report's identification: names the operator chose, and hashes, never content
+			"persona": prof.Operation.Persona, "operator": prof.Operation.Operator,
+			"profile_sha256": profSum, "baseline_sha256": baseSum,
 			"auth_salt": base64.StdEncoding.EncodeToString(s.salt),
 		},
 	})
