@@ -838,3 +838,23 @@ func TestNET001_GUIAlertSaysTunnelDown(t *testing.T) {
 		t.Fatalf("%q", got)
 	}
 }
+
+// The full-screen alert of a session that ended goes away: it leaves full screen before hiding,
+// because X11 window managers ignore hiding a full-screen window (it stayed with nothing left
+// to acknowledge).
+func TestM13_FullscreenAlertLeavesWithTheSession(t *testing.T) {
+	st, evs := critical()
+	u, _, _ := setup(t, st)
+	u.Apply(st, evs)
+	if u.alertWin == nil || !u.alertWin.FullScreen() {
+		t.Fatal("a CRITICAL takes the screen")
+	}
+	u.Apply(contracts.Status{State: "READY", Color: "GRAY"}, nil)
+	if u.alertWin.FullScreen() || u.alertID != "" {
+		t.Fatal("the alert of an ended session stays full screen")
+	}
+	u.Apply(st, evs) // a new session's alert takes the screen again
+	if !u.alertWin.FullScreen() {
+		t.Fatal("the next alert did not come back full screen")
+	}
+}

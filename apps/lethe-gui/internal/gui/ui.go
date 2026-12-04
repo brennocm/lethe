@@ -1055,7 +1055,10 @@ func (u *UI) refreshTimeline() {
 func (u *UI) syncAlert() {
 	a, ok := FullscreenAlert(u.st)
 	if !ok {
-		if u.alertWin != nil {
+		if u.alertWin != nil && u.alertID != "" {
+			// X11 window managers ignore hiding a full-screen window: leave full screen first,
+			// or the alert of an ended session stays on screen with nothing left to acknowledge
+			u.alertWin.SetFullScreen(false)
 			u.alertWin.Hide()
 		}
 		u.alertID = ""
