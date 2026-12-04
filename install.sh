@@ -279,7 +279,7 @@ wait_daemon() {
     systemctl is-failed --quiet "$u" && break
     sleep 0.5
   done
-  sudo -n journalctl -u "$u" -n 40 --no-pager
+  sudo -n journalctl -u "$u" -b -n 40 --no-pager
   return 1
 }
 # A service that already runs keeps the old binary in memory until it restarts: the package on
