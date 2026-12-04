@@ -111,7 +111,7 @@ func (d *Daemon) routes() {
 		d.mu.Lock()
 		defer d.mu.Unlock()
 		out := []contracts.Event{}
-		for _, ev := range d.recent {
+		for _, ev := range d.recentLocked() {
 			if matchQuery(q, ev) {
 				out = append(out, ev)
 			}

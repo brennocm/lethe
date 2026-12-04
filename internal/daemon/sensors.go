@@ -237,18 +237,7 @@ func (d *Daemon) syncCapturesLocked(snap discovery.Snapshot) {
 }
 
 // attribute finds the process behind a leaked packet (sock_diag + /proc, outside the lock).
-func (d *Daemon) attribute(l capture.Leak) contracts.Proc {
-	proto, src, dst, ok := l.Tuple()
-	if !ok {
-		return contracts.Proc{}
-	}
-	socks, err := sockdiag.Dump()
-	if err != nil {
-		return contracts.Proc{Confidence: contracts.ConfidenceNone}
-	}
-	owners, _ := sockdiag.Owners(d.cfg.ProcRoot)
-	return sockdiag.Attribute(socks, owners, proto, src, dst)
-}
+func (d *Daemon) attribute(l capture.Leak) contracts.Proc { return d.attr.Attribute(l) }
 
 func (d *Daemon) scanSockets(ctx context.Context, s *session) error {
 	t := time.NewTicker(sockScanEvery)

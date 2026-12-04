@@ -123,6 +123,7 @@ type Daemon struct {
 	lastBeat map[string]time.Time // IPC peers: "agent", "gui"
 	ended    chan struct{}        // closed when a session ends (ExitAfterSession)
 	endOnce  sync.Once
+	attr     *attributor // process behind a leaked packet (NET-010), cached
 }
 
 // session is the state of one armed session.
@@ -245,6 +246,7 @@ func New(cfg Config) *Daemon {
 	}
 	d := &Daemon{cfg: cfg, state: engine.StateReady, subs: map[int]chan contracts.Event{}, lastBeat: map[string]time.Time{}, ended: make(chan struct{}), wake: make(chan struct{}, 1), checkGap: checkNowGap}
 	d.eng = engine.New(clock{cfg.Now}, engine.Config{}, engine.StateReady)
+	d.attr = newAttributor(time.Now, cfg.ProcRoot) // real time: monotonic ages, whatever clock the tests give
 	d.srv = &ipc.Server{
 		OperatorUID:    cfg.Operator.UID,
 		IsAgent:        d.isAgent,
@@ -335,10 +337,15 @@ func (d *Daemon) appendLocked(ev contracts.Event) contracts.Event {
 	return out
 }
 
+// recentLocked is the ring of the last recentMax journaled events.
+func (d *Daemon) recentLocked() []contracts.Event {
+	return d.recent[max(0, len(d.recent)-recentMax):]
+}
+
 func (d *Daemon) publishLocked(ev contracts.Event) {
 	d.recent = append(d.recent, ev)
-	if len(d.recent) > recentMax {
-		d.recent = append([]contracts.Event(nil), d.recent[len(d.recent)-recentMax:]...)
+	if len(d.recent) >= 2*recentMax { // trimmed in halves: one copy per recentMax events, not per event
+		d.recent = append(make([]contracts.Event, 0, 2*recentMax), d.recent[len(d.recent)-recentMax:]...)
 	}
 	for _, ch := range d.subs {
 		select {
