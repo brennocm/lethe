@@ -42,3 +42,12 @@ directory's setgid bit), and `ipc.Listen` uses `EnsureDir`, which changes nothin
 already in place. `CAP_FOWNER` stays out of the units. `TestE2E_M14_ServiceStartupCaps` runs
 that start-up in a child bounded to `Keep` + `Startup`; it needs the initial user namespace
 (`sudo mise run e2e`, as in CI) and skips under an unprivileged one, which maps a single uid.
+
+## Addendum (2026-12-04): CAP_SETPCAP for the first arm
+Tried on a Debian-based VM through the panel, every session in service mode failed with
+`drop privileges: privsep: drop bounding set: operation not permitted`. `Harden` shrinks the
+bounding set with `PR_CAPBSET_DROP`, which needs `CAP_SETPCAP`, and the units did not bound it
+in. The start-up e2e only set the permitted and effective sets and never called `Harden`, so it
+could not see it. `CAP_SETPCAP` joins `Startup` and both units; `Harden` drops it with the rest
+at the first arm, so after the arm the bounding set is still exactly `Keep`. The e2e child now
+bounds itself to `Keep` + `Startup` first and ends with `Harden`, as the first arm does.

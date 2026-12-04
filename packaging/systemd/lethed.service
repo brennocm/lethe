@@ -29,8 +29,9 @@ RuntimeDirectoryPreserve=yes
 UMask=0077
 
 # The six the daemon keeps, plus CAP_CHOWN CAP_DAC_OVERRIDE CAP_FSETID for start-up only (the
-# socket and the operator's directories); the daemon drops those three at the first arm.
-CapabilityBoundingSet=CAP_NET_RAW CAP_NET_ADMIN CAP_KILL CAP_SYS_PTRACE CAP_DAC_READ_SEARCH CAP_IPC_LOCK CAP_CHOWN CAP_DAC_OVERRIDE CAP_FSETID
+# socket and the operator's directories) and CAP_SETPCAP, which the first arm needs to shrink the
+# bounding set; the daemon drops those four at the first arm.
+CapabilityBoundingSet=CAP_NET_RAW CAP_NET_ADMIN CAP_KILL CAP_SYS_PTRACE CAP_DAC_READ_SEARCH CAP_IPC_LOCK CAP_CHOWN CAP_DAC_OVERRIDE CAP_FSETID CAP_SETPCAP
 AmbientCapabilities=
 NoNewPrivileges=yes
 ProtectSystem=strict

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -22,13 +23,23 @@ import (
 // (Keep + Startup, no CAP_FOWNER), what lethed@<user>.service does before the first arm: hand
 // /run/lethe and the socket to the operator, twice (a restart finds the directory already
 // handed over), and write a file the operator owns. Root without CAP_FOWNER may not chmod what
-// it no longer owns, so every chmod has to come before the chown (ADR 0019).
+// it no longer owns, so every chmod has to come before the chown (ADR 0019). Then it hardens as
+// the first arm does, which needs CAP_SETPCAP inside that bounding set.
 func TestE2E_M14_ServiceStartupCaps(t *testing.T) {
 	const op = 65534 // nobody
 	if dir := os.Getenv("LETHE_STARTUP_CHILD"); dir != "" {
 		vals := append(append([]cap.Value{}, privsep.Keep...), privsep.Startup...)
+		var drop []cap.Value
+		for v := cap.Value(0); v < cap.MaxBits(); v++ {
+			if !slices.Contains(vals, v) {
+				drop = append(drop, v)
+			}
+		}
+		err := cap.DropBound(drop...) // the unit's CapabilityBoundingSet
 		c := cap.NewSet()
-		err := c.SetFlag(cap.Permitted, true, vals...)
+		if err == nil {
+			err = c.SetFlag(cap.Permitted, true, vals...)
+		}
 		if err == nil {
 			err = c.SetFlag(cap.Effective, true, vals...)
 		}
@@ -56,6 +67,10 @@ func TestE2E_M14_ServiceStartupCaps(t *testing.T) {
 		if err := platform.WriteFileAt(d, "owned", []byte("x"), 0o640, op, op); err != nil {
 			fmt.Println("WRITE:", err)
 			os.Exit(6)
+		}
+		if err := privsep.Harden(); err != nil { // the first arm
+			fmt.Println("HARDEN:", err)
+			os.Exit(7)
 		}
 		fmt.Println("STARTED")
 		os.Exit(0)
