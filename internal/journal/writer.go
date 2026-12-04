@@ -320,6 +320,12 @@ func (w *Writer) openSegment(now time.Time) error {
 	if err != nil {
 		return fmt.Errorf("journal: create segment: %w", err)
 	}
+	// the mode as given, whatever the umask: the service units run with 0077, which turned
+	// 0640 into 0600 and left the operator's group unable to read (or verify) the session
+	if err := f.Chmod(mode); err != nil {
+		_ = f.Close()
+		return fmt.Errorf("journal: chmod segment: %w", err)
+	}
 	if _, err := f.Write(append(line, '\n')); err != nil {
 		_ = f.Close()
 		return fmt.Errorf("journal: write header: %w", err)

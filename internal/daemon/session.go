@@ -948,7 +948,10 @@ func (d *Daemon) writeReport(s *session) {
 		fail(err)
 		return
 	}
-	err = report.WriteMarkdown(f, r)
+	err = f.Chmod(0o640) // #nosec G302 -- the umask (0077 in the units) would keep the operator out
+	if err == nil {
+		err = report.WriteMarkdown(f, r)
+	}
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}

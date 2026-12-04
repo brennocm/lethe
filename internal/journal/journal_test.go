@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -419,6 +420,9 @@ func TestJournal_ReaderGroup(t *testing.T) {
 	if gid == 0 {
 		t.Skip("needs a non-root group")
 	}
+	// the service units run with UMask=0077: the modes must not depend on it
+	old := syscall.Umask(0o077)
+	defer syscall.Umask(old)
 	f := newFixture(t, func(c *Config) { c.ReaderGID = gid })
 	if err := f.w.Close(nil); err != nil {
 		t.Fatal(err)
