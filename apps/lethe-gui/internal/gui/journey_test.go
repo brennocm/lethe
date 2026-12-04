@@ -299,3 +299,18 @@ func TestM13_PanelWarnsOfAnOlderDaemon(t *testing.T) {
 		t.Fatal("no build of its own, or no daemon: no warning")
 	}
 }
+
+// In a session too, a DNS test with no tunnel says why in words and its card says it did not
+// run (not "no session").
+func TestDNS002_SessionTestWithoutTunnel(t *testing.T) {
+	r := contracts.DNSLeakResult{Verdict: "skipped", NoTunnel: true, Detail: "no tunnel interface and no Tor SOCKS port"}
+	if s, _ := DNSText(r, "en-US"); !strings.HasPrefix(s, "No VPN or Tor tunnel is up") {
+		t.Fatalf("%q", s)
+	}
+	u, _, _ := setup(t, armed())
+	u.Apply(armed(), nil)
+	u.showDNSRows(r)
+	if u.dnsBadge.t.Text != "NÃO RODOU" {
+		t.Fatalf("badge %q", u.dnsBadge.t.Text)
+	}
+}

@@ -183,6 +183,7 @@ type UI struct {
 	layersCard                   fyne.CanvasObject
 	profile                      *widget.Entry
 	guardSel                     *widget.RadioGroup
+	guardProfile                 string // the "as in the profile" option, naming its mode
 	guardNote                    *widget.Label
 	startPass                    *SecretEntry
 	startBtn                     *widget.Button
@@ -425,8 +426,16 @@ func (u *UI) buildStart() {
 // item 8), read from the profile's storage.dir/state/selftest.json. A profile that asks for
 // strict without one starts in observe-only, with the reason, unless the operator insists.
 func (u *UI) refreshStrict() {
-	ok, why, profStrict := StrictApproval(strings.TrimSpace(u.profile.Text), u.opt.Home, u.opt.Now())
-	opts := []string{u.t("guard_profile"), u.t("guard_off")}
+	ok, why, mode := StrictApproval(strings.TrimSpace(u.profile.Text), u.opt.Home, u.opt.Now())
+	profStrict := mode == "strict"
+	u.guardProfile = u.t("guard_profile") // the option says what the profile asks for
+	if mode != "" {
+		u.guardProfile = fmt.Sprintf(u.t("guard_profile_is"), u.t("guard_mode_"+mode))
+	}
+	opts := []string{u.guardProfile}
+	if mode != "off" { // a profile already in observe only needs no second option for it
+		opts = append(opts, u.t("guard_off"))
+	}
 	if ok {
 		opts = append(opts, u.t("guard_strict"))
 	}
@@ -441,7 +450,7 @@ func (u *UI) refreshStrict() {
 		u.guardNote.SetText(fmt.Sprintf(u.t("strict_locked"), u.t("strict_why_"+why)))
 	}
 	switch {
-	case !ok && profStrict && prev != u.t("guard_profile"):
+	case !ok && profStrict && prev != u.guardProfile:
 		u.guardSel.Selected = u.t("guard_off")
 	case !slices.Contains(opts, prev):
 		u.guardSel.Selected = opts[0]
@@ -450,23 +459,23 @@ func (u *UI) refreshStrict() {
 }
 
 // StrictApproval says whether strict may be offered (a recent full approved selftest in the
-// profile's storage.dir), why not, and whether the profile itself asks for strict. A profile
+// profile's storage.dir), why not, and the guard mode the profile asks for ("" unreadable). A profile
 // that cannot be read counts as no selftest.
-func StrictApproval(path, home string, now time.Time) (ok bool, why string, profileStrict bool) {
+func StrictApproval(path, home string, now time.Time) (ok bool, why, profileMode string) {
 	raw, err := os.ReadFile(path) // #nosec G304 -- the operator's own profile
 	if err != nil {
-		return false, contracts.SelftestNone, false
+		return false, contracts.SelftestNone, ""
 	}
 	p, _, err := profile.Parse(raw, home)
 	if err != nil || p.Storage.Dir == "" {
-		return false, contracts.SelftestNone, false
+		return false, contracts.SelftestNone, ""
 	}
 	st, err := os.ReadFile(filepath.Join(p.Storage.Dir, "state", "selftest.json")) // #nosec G304 G703 -- the operator's own data dir
 	if err != nil {
 		st = nil
 	}
 	ok, why = contracts.SelftestApproval(st, now)
-	return ok, why, p.Guard.Mode == "strict"
+	return ok, why, p.Guard.Mode
 }
 
 // maxWidth lays its children out at most w wide.
@@ -728,6 +737,9 @@ func DNSText(r contracts.DNSLeakResult, lang string) (string, widget.Importance)
 		}
 	case "skipped":
 		if !r.Quick {
+			if r.NoTunnel { // the reason in words, not the daemon's
+				return t("quick_no_tunnel"), widget.WarningImportance
+			}
 			return fmt.Sprintf(t("dns_skipped"), r.Detail), widget.WarningImportance
 		}
 		// a quick test still read the routes: with the VPN off they are what matters
@@ -1435,8 +1447,11 @@ func (u *UI) runSelftest(full bool, p []byte) {
 		if err != nil {
 			msg = "selftest: " + err.Error()
 		}
-		fyne.Do(func() { u.labOut.SetText(fmt.Sprintf(u.t("lab_last"), msg)) })
-		u.say("selftest", err, msg)
+		// a verdict the operator came for stays until closed, like an error (no fade)
+		fyne.Do(func() {
+			u.labOut.SetText(fmt.Sprintf(u.t("lab_last"), msg))
+			u.setFlash(msg)
+		})
 	}()
 }
 

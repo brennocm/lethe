@@ -491,6 +491,8 @@ func (u *UI) showDNSRows(r contracts.DNSLeakResult) {
 		u.dnsBadge.set(u.t("badge_warn"), toneWarn)
 	case "leak":
 		u.dnsBadge.set(u.t("badge_leak"), toneBad)
+	case "skipped":
+		u.dnsBadge.set(u.t("badge_not_run"), toneWarn)
 	default:
 		u.dnsBadge.set(u.t("badge_none"), toneMuted)
 	}

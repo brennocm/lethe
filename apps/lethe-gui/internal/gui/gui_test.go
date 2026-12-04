@@ -269,6 +269,13 @@ func TestM13_SelftestQuick(t *testing.T) {
 	if len(f.selftest) != 1 || f.selftest[0] != "quick|" {
 		t.Fatalf("%q", f.selftest)
 	}
+	// the verdict stays on the panel past the success fade
+	shown := u.flash.Text
+	u.opt.Now = func() time.Time { return t0.Add(time.Hour) }
+	u.Apply(armed(), nil)
+	if shown == "" || u.flash.Text != shown {
+		t.Fatalf("the selftest verdict faded: %q -> %q", shown, u.flash.Text)
+	}
 }
 
 func TestM13_SecretEntry(t *testing.T) {
@@ -351,6 +358,10 @@ func TestM13_StartSessionFromThePanel(t *testing.T) {
 	}
 	if slices.Contains(u.guardSel.Options, u.t("guard_strict")) || !strings.Contains(u.guardNote.Text, "nenhum selftest") {
 		t.Fatalf("strict offered without a selftest: %v %q", u.guardSel.Options, u.guardNote.Text)
+	}
+	// the template's profile observes only: the option says so, and there is no second one for it
+	if want := []string{"Como no perfil: só observando"}; !slices.Equal(u.guardSel.Options, want) {
+		t.Fatalf("options %q", u.guardSel.Options)
 	}
 	// an approved full selftest in the profile's storage.dir: strict is offered
 	p, _, _ := profile.Parse([]byte(raw), dir)
